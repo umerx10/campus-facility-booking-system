@@ -30,38 +30,37 @@ def _check_duration(
         )
 
 
-class StudentPolicy:  # pylint: disable=too-few-public-methods
+
+class _DurationLimitPolicy:  # pylint: disable=too-few-public-methods
+    """Shared duration validation for role-specific booking strategies."""
+
+    limit: timedelta
+    label: str
+
+    def validate(
+        self,
+        user: CurrentUser,
+        facility: FacilityInfo,
+        start: datetime,
+        end: datetime,
+    ) -> None:
+        """Validate a booking against the role's duration limit."""
+        del user, facility  # Required by the BookingPolicy interface.
+        _check_duration(start, end, self.limit, self.label)
+
+
+class StudentPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
     """Strategy that limits student bookings to two hours."""
 
-    def validate(
-        self,
-        user: CurrentUser,
-        facility: FacilityInfo,
-        start: datetime,
-        end: datetime,
-    ) -> None:
-        """Validate the maximum student booking duration."""
-        del user, facility  # Required by the shared BookingPolicy interface.
-        _check_duration(
-            start, end, timedelta(hours=2), "Students"
-        )
+    limit = timedelta(hours=2)
+    label = "Students"
 
 
-class FacultyPolicy:  # pylint: disable=too-few-public-methods
+class FacultyPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
     """Strategy that limits faculty bookings to four hours."""
 
-    def validate(
-        self,
-        user: CurrentUser,
-        facility: FacilityInfo,
-        start: datetime,
-        end: datetime,
-    ) -> None:
-        """Validate the maximum faculty booking duration."""
-        del user, facility  # Required by the shared BookingPolicy interface.
-        _check_duration(
-            start, end, timedelta(hours=4), "Faculty"
-        )
+    limit = timedelta(hours=4)
+    label = "Faculty"
 
 
 class AdminPolicy:  # pylint: disable=too-few-public-methods
