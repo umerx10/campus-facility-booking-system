@@ -55,7 +55,6 @@ class StudentPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-met
     limit = timedelta(hours=2)
     label = "Students"
 
-
 class FacultyPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
     """Strategy that limits faculty bookings to four hours."""
 
