@@ -4,11 +4,11 @@ The clock is fixed at Monday 23 Nov 2026 08:00 (naive UTC). Intervals are half-o
 """
 
 import logging
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app.bookings.service import BookingService
+from app.bookings.service import BookingService, ScheduleSlot
 from app.core.deps import CurrentUser
 from app.core.enums import BookingStatus, Role
 from app.core.events import BookingCancelled, BookingConfirmed, BookingRejected
@@ -45,11 +45,13 @@ def at(hour: int, minute: int = 0) -> datetime:
 class Env:
     """A BookingService wired to fakes, with the fakes exposed for assertions.
 
-    `now` can be moved forward by a test; `publisher` can be replaced by one that fails.
+    `now` can be moved forward by a test, and advances by `step` on every read of the clock
+    (zero unless a test sets it); `publisher` can be replaced by one that fails.
     """
 
     def __init__(self, publisher: RaisingPublisher | None = None) -> None:
         self.now = NOW
+        self.step = timedelta(0)
         self.log: list[str] = []
         self.store = FakeStore(self.log)
         self.lookup = FakeLookup([LAB, HALL, CLOSED_ROOM])
@@ -61,8 +63,14 @@ class Env:
             facilities=self.lookup,
             policy_for=self.policy_for,
             publisher=publisher or self.publisher,
-            now=lambda: self.now,
+            now=self.read_clock,
         )
+
+    def read_clock(self) -> datetime:
+        """Return the current time, then move the clock forward by `step`."""
+        current = self.now
+        self.now += self.step
+        return current
 
 
 @pytest.fixture
@@ -498,3 +506,148 @@ def test_confirm_pending_returns_the_committed_booking_when_the_publisher_raises
     ]
     assert env.log == ["commit"]
     assert _service_errors(caplog), "the failed publish must be logged at ERROR by the service"
+
+
+# ======== M3: inspection Minor defects and untested branches (INS-07, 09, 10, 13, 15) ========
+
+# ---- INS-13: branches no test reached ----
+
+
+def test_confirm_pending_outside_operating_hours_is_unavailable(env: Env) -> None:
+    booking = env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+    _reset_records(env)
+    env.lookup.open = False
+
+    with pytest.raises(FacilityUnavailable):
+        env.service.confirm_pending(booking.id, ADMIN)
+
+    assert booking.status == BookingStatus.PENDING
+    assert env.store.history == []
+    assert env.publisher.events == []
+
+
+def test_reject_an_unknown_booking_raises_not_found(env: Env) -> None:
+    with pytest.raises(NotFound):
+        env.service.reject_pending(999, ADMIN)
+
+
+def test_history_is_visible_to_the_owner_and_an_admin_only(env: Env) -> None:
+    booking = env.service.request_booking(STUDENT, LAB.id, at(10), at(11))
+    env.service.cancel(booking.id, STUDENT)
+    expected = [(None, BookingStatus.CONFIRMED), (BookingStatus.CONFIRMED, BookingStatus.CANCELLED)]
+
+    for actor in (STUDENT, ADMIN):
+        rows = env.service.history(booking.id, actor)
+        assert [(h.old_status, h.new_status) for h in rows] == expected
+    with pytest.raises(NotFound):
+        env.service.history(booking.id, OTHER_STUDENT)
+
+
+def test_history_of_an_unknown_booking_raises_not_found(env: Env) -> None:
+    with pytest.raises(NotFound):
+        env.service.history(999, ADMIN)
+
+
+def test_schedule_lists_confirmed_bookings_of_that_day_and_hides_other_users(env: Env) -> None:
+    mine = env.service.request_booking(STUDENT, LAB.id, at(10), at(11))
+    theirs = env.service.request_booking(OTHER_STUDENT, LAB.id, at(12), at(13))
+    cancelled = env.service.request_booking(STUDENT, LAB.id, at(14), at(15))
+    env.service.cancel(cancelled.id, STUDENT)
+    env.service.request_booking(STUDENT, HALL.id, at(16), at(17))  # PENDING, another facility
+    day = date(2026, 11, 23)
+
+    assert env.service.schedule(LAB.id, day, STUDENT) == [
+        ScheduleSlot(at(10), at(11), mine.id, STUDENT.id),
+        ScheduleSlot(at(12), at(13), None, None),
+    ]
+    assert env.service.schedule(LAB.id, day, ADMIN) == [
+        ScheduleSlot(at(10), at(11), mine.id, STUDENT.id),
+        ScheduleSlot(at(12), at(13), theirs.id, OTHER_STUDENT.id),
+    ]
+    assert env.service.schedule(LAB.id, date(2026, 11, 24), ADMIN) == []
+
+
+# ---- INS-07: the status change goes through the store ----
+
+
+def test_every_status_change_is_written_through_the_store(env: Env) -> None:
+    confirmed = env.service.request_booking(STUDENT, LAB.id, at(10), at(11))
+    approved = env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+    rejected = env.service.request_booking(STUDENT, HALL.id, at(12), at(13))
+
+    env.service.cancel(confirmed.id, STUDENT)
+    env.service.confirm_pending(approved.id, ADMIN)
+    env.service.reject_pending(rejected.id, ADMIN)
+
+    assert env.store.status_changes == [
+        (confirmed.id, BookingStatus.CANCELLED),
+        (approved.id, BookingStatus.CONFIRMED),
+        (rejected.id, BookingStatus.REJECTED),
+    ]
+
+
+# ---- INS-09: one clock reading per change ----
+
+
+def test_new_booking_history_and_event_carry_the_same_time(env: Env) -> None:
+    env.step = timedelta(seconds=1)
+
+    env.service.request_booking(STUDENT, LAB.id, at(10), at(11))
+
+    assert env.store.history[0].changed_at == env.publisher.events[0].occurred_at
+
+
+@pytest.mark.parametrize("change", ["cancel", "confirm", "reject"])
+def test_status_change_history_and_event_carry_the_same_time(env: Env, change: str) -> None:
+    facility = LAB if change == "cancel" else HALL
+    booking = env.service.request_booking(STUDENT, facility.id, at(10), at(11))
+    _reset_records(env)
+    env.step = timedelta(seconds=1)
+
+    if change == "cancel":
+        env.service.cancel(booking.id, STUDENT)
+    elif change == "confirm":
+        env.service.confirm_pending(booking.id, ADMIN)
+    else:
+        env.service.reject_pending(booking.id, ADMIN)
+
+    assert env.store.history[0].changed_at == env.publisher.events[0].occurred_at
+
+
+# ---- INS-10: timezone-aware datetimes from any caller ----
+
+PKT = timezone(timedelta(hours=5))
+
+
+def test_timezone_aware_request_is_converted_to_naive_utc(env: Env) -> None:
+    start = datetime(2026, 11, 23, 15, 0, tzinfo=PKT)
+    end = datetime(2026, 11, 23, 16, 0, tzinfo=PKT)
+
+    booking = env.service.request_booking(STUDENT, LAB.id, start, end)
+
+    assert (booking.start_at, booking.end_at) == (at(10), at(11))
+    assert env.policy.calls == [(STUDENT, LAB, at(10), at(11))]
+
+
+def test_timezone_aware_request_in_the_past_is_invalid_not_a_type_error(env: Env) -> None:
+    start = datetime(2026, 11, 23, 12, 0, tzinfo=PKT)  # 07:00 UTC, one hour before NOW
+    end = datetime(2026, 11, 23, 14, 0, tzinfo=PKT)
+
+    with pytest.raises(InvalidBookingTime):
+        env.service.request_booking(STUDENT, LAB.id, start, end)
+
+
+# ---- INS-15: cancel allows only PENDING and CONFIRMED ----
+
+
+def test_cancelling_a_booking_in_a_status_added_later_conflicts(env: Env) -> None:
+    booking = env.service.request_booking(STUDENT, LAB.id, at(10), at(11))
+    booking.status = "EXPIRED"  # type: ignore[assignment]  # a status this code does not know
+    _reset_records(env)
+
+    with pytest.raises(BookingConflict):
+        env.service.cancel(booking.id, STUDENT)
+
+    assert booking.status == "EXPIRED"
+    assert env.store.history == []
+    assert env.publisher.events == []

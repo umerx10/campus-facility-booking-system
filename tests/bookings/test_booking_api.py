@@ -376,3 +376,17 @@ def test_approving_a_booking_runs_no_sql_after_the_commit(
     assert response.json()["status"] == "CONFIRMED"
     assert any(statement.startswith("UPDATE bookings") for statement in sql_trace)
     assert sql_trace[sql_trace.index("COMMIT") + 1 :] == []
+
+
+# ---- black-box TC-04-03: the shortest booking ----
+
+
+def test_one_minute_booking_is_accepted(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+
+    response = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T10:01:00")
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "CONFIRMED"

@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -21,7 +21,9 @@ logger = logging.getLogger(__name__)
 
 
 class BookingRepository:
-    """Stores and reads bookings through the session it is given; the caller commits.
+    """Stores and reads bookings through the session it is given.
+
+    Writes are only staged (flushed); the service ends the transaction through `commit()`.
 
     Every engine runs `BEGIN IMMEDIATE` at the start of a transaction (app/core/db.py), so the
     overlap query and the insert that follows it run under SQLite's write lock.
@@ -67,16 +69,32 @@ class BookingRepository:
         """Return the booking or None."""
         return self._session.get(Booking, booking_id)
 
-    def find_confirmed_overlaps(
-        self, facility_id: int, start: datetime, end: datetime, exclude_id: int | None = None
-    ) -> list[Booking]:
-        """Return CONFIRMED bookings of the facility that overlap [start, end) (half-open)."""
-        query = select(Booking).where(
+    @staticmethod
+    def _confirmed_overlapping(
+        facility_id: int, start: datetime, end: datetime
+    ) -> Select[tuple[Booking]]:
+        """The one overlap rule: the facility's CONFIRMED bookings that intersect [start, end).
+
+        Half-open intervals, so a booking that only touches start or end is not included.
+        """
+        return select(Booking).where(
             Booking.facility_id == facility_id,
             Booking.status == BookingStatus.CONFIRMED,
             Booking.start_at < end,
             start < Booking.end_at,
         )
+
+    def set_status(self, booking: Booking, status: BookingStatus) -> None:
+        """Stage the booking's new status (written with the transaction's other changes)."""
+        booking.status = status
+        with self._writing("change a booking's status"):
+            self._session.flush()
+
+    def find_confirmed_overlaps(
+        self, facility_id: int, start: datetime, end: datetime, exclude_id: int | None = None
+    ) -> list[Booking]:
+        """Return CONFIRMED bookings of the facility that overlap [start, end) (half-open)."""
+        query = self._confirmed_overlapping(facility_id, start, end)
         if exclude_id is not None:
             query = query.where(Booking.id != exclude_id)
         return list(self._session.scalars(query))
@@ -129,17 +147,8 @@ class BookingRepository:
         """Return the facility's CONFIRMED bookings that overlap `day`, ordered by start time."""
         day_start = datetime.combine(day, time.min)
         day_end = day_start + timedelta(days=1)
-        query = (
-            select(Booking)
-            .where(
-                Booking.facility_id == facility_id,
-                Booking.status == BookingStatus.CONFIRMED,
-                Booking.start_at < day_end,
-                day_start < Booking.end_at,
-            )
-            .order_by(Booking.start_at)
-        )
-        return list(self._session.scalars(query))
+        query = self._confirmed_overlapping(facility_id, day_start, day_end)
+        return list(self._session.scalars(query.order_by(Booking.start_at)))
 
     def commit(self) -> None:
         """Commit the current transaction."""
