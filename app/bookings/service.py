@@ -1,7 +1,7 @@
 """Business logic for bookings: request, cancel, approve, reject (FR-04 to FR-09).
 
 BookingService receives everything it depends on through its constructor, typed with Protocols
-(Dependency Inversion): its own store, the facility lookup, the role policies (Strategy), the
+(Dependency Inversion): its own repository, the facility lookup, the role policies (Strategy), the
 event publisher (Observer) and a clock, so unit tests pass fakes and a fixed "now".
 
 Rules agreed in the M2 team plan:
@@ -33,7 +33,7 @@ from app.core.exceptions import (
 from app.core.interfaces import BookingPolicy, EventPublisher, FacilityInfo, FacilityLookup
 
 
-class BookingStore(Protocol):
+class BookingRepositoryProtocol(Protocol):
     """What the service needs from storage (implemented by BookingRepository)."""
 
     def add(
@@ -99,6 +99,7 @@ class ScheduleSlot:
     id: int | None = None
     user_id: int | None = None
 
+
 CANCELLABLE_STATUSES = frozenset({BookingStatus.PENDING, BookingStatus.CONFIRMED})
 
 
@@ -115,13 +116,13 @@ class BookingService:
     def __init__(
         self,
         *,
-        repository: BookingStore,
+        repository: BookingRepositoryProtocol,
         facilities: FacilityLookup,
         policy_for: Callable[[Role], BookingPolicy],
         publisher: EventPublisher,
         now: Callable[[], datetime],
     ) -> None:
-        self._store = repository
+        self._repository = repository
         self._facilities = facilities
         self._policy_for = policy_for
         self._publisher = publisher
@@ -145,8 +146,8 @@ class BookingService:
         if confirmed:
             self._check_no_conflict(facility_id, start, end)
         status = BookingStatus.CONFIRMED if confirmed else BookingStatus.PENDING
-        booking = self._store.add(user.id, facility_id, start, end, status)
-        self._store.add_history(booking.id, None, status, now, user.id)
+        booking = self._repository.add(user.id, facility_id, start, end, status)
+        self._repository.add_history(booking.id, None, status, now, user.id)
         self._commit_then_publish(booking, BookingConfirmed if confirmed else None, now)
         return booking
 
@@ -187,16 +188,16 @@ class BookingService:
     def list_pending(self, actor: CurrentUser) -> list[Booking]:
         """Return the bookings waiting for an administrator's decision. Administrators only."""
         self._require_admin(actor)
-        return self._store.list_pending()
+        return self._repository.list_pending()
 
     def list_for_user(self, user_id: int) -> list[Booking]:
         """Return the user's own bookings (FR-09)."""
-        return self._store.list_for_user(user_id)
+        return self._repository.list_for_user(user_id)
 
     def history(self, booking_id: int, actor: CurrentUser) -> list[BookingHistory]:
         """Return the booking's status changes; only its owner or an administrator may see them."""
         booking = self._get_visible(booking_id, actor)
-        return self._store.history_for(booking.id)
+        return self._repository.history_for(booking.id)
 
     def schedule(self, facility_id: int, day: date, actor: CurrentUser) -> list[ScheduleSlot]:
         """Return the facility's CONFIRMED bookings on that day as the actor may see them (FR-03).
@@ -204,9 +205,8 @@ class BookingService:
         Other users' bookings are returned as times only, in line with the rule that another
         user's booking is never identified to a non-administrator.
         """
-        return [
-            self._slot_for(booking, actor) for booking in self._store.confirmed_on(facility_id, day)
-        ]
+        bookings = self._repository.confirmed_on(facility_id, day)
+        return [self._slot_for(booking, actor) for booking in bookings]
 
     @staticmethod
     def _slot_for(booking: Booking, actor: CurrentUser) -> ScheduleSlot:
@@ -230,16 +230,21 @@ class BookingService:
 
         Another user's booking gives the same NotFound as a missing one, so ids are not revealed.
         """
-        booking = self._store.get(booking_id)
+        booking = self._repository.get(booking_id)
         if booking is None or (actor.role != Role.ADMIN and booking.user_id != actor.id):
-            raise NotFound(f"Booking {booking_id} not found")
+            raise self._not_found(booking_id)
         return booking
+
+    @staticmethod
+    def _not_found(booking_id: int) -> NotFound:
+        """The one NotFound for a booking that is missing or hidden from the caller."""
+        return NotFound(f"Booking {booking_id} not found")
 
     def _get_pending(self, booking_id: int) -> Booking:
         """Return the booking if it is PENDING; NotFound if missing, BookingConflict otherwise."""
-        booking = self._store.get(booking_id)
+        booking = self._repository.get(booking_id)
         if booking is None:
-            raise NotFound(f"Booking {booking_id} not found")
+            raise self._not_found(booking_id)
         if booking.status != BookingStatus.PENDING:
             raise BookingConflict(f"Booking {booking_id} is {booking.status.value}, not PENDING")
         return booking
@@ -257,8 +262,8 @@ class BookingService:
         `now` is the one clock reading of this change: the history row and the event share it.
         """
         old_status = booking.status
-        self._store.set_status(booking, new_status)
-        self._store.add_history(booking.id, old_status, new_status, now, actor.id)
+        self._repository.set_status(booking, new_status)
+        self._repository.add_history(booking.id, old_status, new_status, now, actor.id)
         self._commit_then_publish(booking, event_type, now)
         return booking
 
@@ -270,7 +275,7 @@ class BookingService:
         The event is built before the commit, so publishing never touches the database again.
         """
         event = None if event_type is None else self._event(event_type, booking, now)
-        self._store.commit()
+        self._repository.commit()
         if event is not None:
             self._publish(event)
 
@@ -321,5 +326,5 @@ class BookingService:
         self, facility_id: int, start: datetime, end: datetime, exclude_id: int | None = None
     ) -> None:
         """Raise BookingConflict if [start, end) overlaps a CONFIRMED booking (FR-05)."""
-        if self._store.find_confirmed_overlaps(facility_id, start, end, exclude_id):
+        if self._repository.find_confirmed_overlaps(facility_id, start, end, exclude_id):
             raise BookingConflict("The facility is already booked for an overlapping time")
