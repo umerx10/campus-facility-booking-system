@@ -21,6 +21,9 @@ jobs:
       - name: Static analysis (Pylint)
         run: pylint app --exit-zero > pylint-report.txt
 
+      - name: Static analysis of test code (Pylint, CAPA-06)
+        run: pylint tests --rcfile=tests/pylintrc --exit-zero > pylint-tests.txt
+
       - name: Tests with coverage
         run: python -m pytest --cov=app --cov-report=term-missing --cov-report=xml
 
@@ -31,4 +34,5 @@ jobs:
           name: quality-reports
           path: |
             pylint-report.txt
+            pylint-tests.txt
             coverage.xml
