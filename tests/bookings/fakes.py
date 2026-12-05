@@ -162,3 +162,15 @@ class FakePublisher:
     def publish(self, event: BookingEvent) -> None:
         self.events.append(event)
         self.log.append(f"publish:{type(event).__name__}")
+
+
+class RaisingPublisher:
+    """EventPublisher whose publish always fails, to test the post-commit guard (INS-03)."""
+
+    def subscribe(
+        self, event_type: type[BookingEvent], handler: Callable[[BookingEvent], None]
+    ) -> None:
+        raise AssertionError("BookingService must not subscribe")
+
+    def publish(self, event: BookingEvent) -> None:
+        raise RuntimeError("publisher is down")

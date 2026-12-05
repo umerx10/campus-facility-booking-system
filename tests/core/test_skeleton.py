@@ -11,7 +11,8 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from app.core.db import Base
+from app.core import exceptions as domain_errors
+from app.core.db import Base, session_factory
 from app.core.deps import CurrentUser, get_current_user, require_role
 from app.core.enums import Role
 from app.core.exceptions import (
@@ -173,3 +174,28 @@ def test_open_transaction_already_holds_the_write_lock(file_engine: Engine) -> N
                 other.execute("BEGIN IMMEDIATE")
         finally:
             other.close()
+
+
+# ---- M3: database failures are a domain error (INS-06), no SQL after commit (INS-02) ----
+
+
+def test_data_store_unavailable_maps_to_503(
+    client: TestClient, add_route: Callable[..., None]
+) -> None:
+    error_cls = domain_errors.DataStoreUnavailable
+
+    def _raise() -> None:
+        raise error_cls("the database is busy")
+
+    add_route("/_test/raise", _raise)
+
+    response = client.get("/_test/raise")
+
+    assert issubclass(error_cls, DomainError)
+    assert response.status_code == 503
+    assert response.json() == {"error": "DataStoreUnavailable", "detail": "the database is busy"}
+
+
+def test_app_sessions_keep_loaded_objects_after_commit() -> None:
+    """Otherwise reading a committed booking starts a new BEGIN IMMEDIATE transaction (INS-02)."""
+    assert session_factory.kw.get("expire_on_commit") is False

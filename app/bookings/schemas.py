@@ -41,6 +41,21 @@ class BookingOut(BaseModel):
     status: BookingStatus
 
 
+class ScheduleSlotOut(BaseModel):
+    """One taken slot in a facility's schedule.
+
+    `id` and `user_id` are null unless the booking is the caller's own or the caller is an
+    administrator.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    start_at: datetime
+    end_at: datetime
+    id: int | None
+    user_id: int | None
+
+
 class BookingHistoryOut(BaseModel):
     """One status change of a booking (FR-09)."""
 

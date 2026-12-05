@@ -55,4 +55,8 @@ class EventPublisher(Protocol):
         """Call `handler` for every published event of `event_type`."""
 
     def publish(self, event: BookingEvent) -> None:
-        """Send `event` to the handlers subscribed to its type."""
+        """Send `event` to the handlers subscribed to its type.
+
+        Must not raise: the change the event reports is already committed, so an implementation
+        handles its subscribers' failures itself (logs them) instead of passing them to the caller.
+        """

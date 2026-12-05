@@ -7,6 +7,11 @@ write. The recipe turns that off (`isolation_level = None`) and issues `BEGIN IM
 SQLAlchemy begins a transaction. `BEGIN IMMEDIATE` takes SQLite's write lock before the transaction
 reads anything, so an overlap check and the write that confirms a booking cannot interleave with
 another writer. A second writer waits up to `busy_timeout` (5 s) for the lock instead of failing.
+
+Sessions are created with `expire_on_commit=False`. With the default (True), reading any attribute
+of an object after COMMIT reloads it, which starts a new `BEGIN IMMEDIATE` transaction: the request
+would take the write lock again just to build its response and hold it until the session closes.
+A request's session is closed when the request ends, so the loaded values cannot go stale.
 """
 
 import os
@@ -53,7 +58,7 @@ def make_engine(url: str, **kwargs: Any) -> Engine:
 
 
 engine = make_engine(os.environ.get("CFBS_DATABASE_URL", DEFAULT_DATABASE_URL))
-session_factory = sessionmaker(bind=engine)
+session_factory = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def get_session() -> Iterator[Session]:

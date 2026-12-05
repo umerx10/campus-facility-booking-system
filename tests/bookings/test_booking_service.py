@@ -3,6 +3,7 @@
 The clock is fixed at Monday 23 Nov 2026 08:00 (naive UTC). Intervals are half-open [start, end).
 """
 
+import logging
 from datetime import datetime
 
 import pytest
@@ -17,6 +18,7 @@ from app.core.exceptions import (
     InvalidBookingTime,
     NotFound,
     PolicyViolation,
+    UnauthorizedOperation,
 )
 from app.core.interfaces import FacilityInfo
 from tests.bookings.fakes import (
@@ -24,6 +26,7 @@ from tests.bookings.fakes import (
     FakePolicy,
     FakePublisher,
     FakeStore,
+    RaisingPublisher,
     RecordingPolicyFor,
 )
 
@@ -40,9 +43,13 @@ def at(hour: int, minute: int = 0) -> datetime:
 
 
 class Env:
-    """A BookingService wired to fakes, with the fakes exposed for assertions."""
+    """A BookingService wired to fakes, with the fakes exposed for assertions.
 
-    def __init__(self) -> None:
+    `now` can be moved forward by a test; `publisher` can be replaced by one that fails.
+    """
+
+    def __init__(self, publisher: RaisingPublisher | None = None) -> None:
+        self.now = NOW
         self.log: list[str] = []
         self.store = FakeStore(self.log)
         self.lookup = FakeLookup([LAB, HALL, CLOSED_ROOM])
@@ -53,8 +60,8 @@ class Env:
             repository=self.store,
             facilities=self.lookup,
             policy_for=self.policy_for,
-            publisher=self.publisher,
-            now=lambda: NOW,
+            publisher=publisher or self.publisher,
+            now=lambda: self.now,
         )
 
 
@@ -385,4 +392,109 @@ def test_list_pending_returns_only_pending_bookings(env: Env) -> None:
     pending = env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
     env.service.request_booking(STUDENT, LAB.id, at(10), at(11))
 
-    assert [b.id for b in env.service.list_pending()] == [pending.id]
+    assert [b.id for b in env.service.list_pending(ADMIN)] == [pending.id]
+
+
+# ======== M3: inspection Major defects (INS-01, INS-03, INS-04) ========
+
+FACULTY = CurrentUser(id=9, role=Role.FACULTY)
+
+
+# ---- INS-01: a slot that has already started cannot be approved ----
+
+
+def test_confirm_pending_of_a_slot_that_already_started_is_invalid(env: Env) -> None:
+    booking = env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+    _reset_records(env)
+    env.now = at(12)
+
+    with pytest.raises(InvalidBookingTime):
+        env.service.confirm_pending(booking.id, ADMIN)
+
+    assert booking.status == BookingStatus.PENDING
+    assert env.store.history == []
+    assert env.publisher.events == []
+    assert env.log == []
+
+
+# ---- INS-04: approval operations check the role inside the service ----
+
+
+@pytest.mark.parametrize("actor", [STUDENT, FACULTY], ids=["student", "faculty"])
+def test_confirm_pending_by_a_non_admin_is_unauthorized(env: Env, actor: CurrentUser) -> None:
+    booking = env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+    _reset_records(env)
+
+    with pytest.raises(UnauthorizedOperation):
+        env.service.confirm_pending(booking.id, actor)
+
+    assert booking.status == BookingStatus.PENDING
+    assert env.store.history == []
+    assert env.publisher.events == []
+    assert env.log == []
+
+
+@pytest.mark.parametrize("actor", [STUDENT, FACULTY], ids=["student", "faculty"])
+def test_reject_pending_by_a_non_admin_is_unauthorized(env: Env, actor: CurrentUser) -> None:
+    booking = env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+    _reset_records(env)
+
+    with pytest.raises(UnauthorizedOperation):
+        env.service.reject_pending(booking.id, actor)
+
+    assert booking.status == BookingStatus.PENDING
+    assert env.store.history == []
+    assert env.publisher.events == []
+    assert env.log == []
+
+
+@pytest.mark.parametrize("actor", [STUDENT, FACULTY], ids=["student", "faculty"])
+def test_list_pending_by_a_non_admin_is_unauthorized(env: Env, actor: CurrentUser) -> None:
+    env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+
+    with pytest.raises(UnauthorizedOperation):
+        env.service.list_pending(actor)
+
+
+# ---- INS-03: a failing publisher must not turn a committed change into an error ----
+
+
+def _service_errors(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [
+        r
+        for r in caplog.records
+        if r.name == "app.bookings.service" and r.levelno == logging.ERROR
+    ]
+
+
+def test_request_booking_returns_the_committed_booking_when_the_publisher_raises(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    env = Env(publisher=RaisingPublisher())
+
+    with caplog.at_level(logging.ERROR):
+        booking = env.service.request_booking(STUDENT, LAB.id, at(10), at(11))
+
+    assert booking.status == BookingStatus.CONFIRMED
+    assert env.store.bookings[booking.id].status == BookingStatus.CONFIRMED
+    assert env.log == ["commit"]
+    assert _service_errors(caplog), "the failed publish must be logged at ERROR by the service"
+
+
+def test_confirm_pending_returns_the_committed_booking_when_the_publisher_raises(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    env = Env(publisher=RaisingPublisher())
+    booking = env.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+    _reset_records(env)
+
+    with caplog.at_level(logging.ERROR):
+        confirmed = env.service.confirm_pending(booking.id, ADMIN)
+
+    assert confirmed.status == BookingStatus.CONFIRMED
+    assert env.store.bookings[booking.id].status == BookingStatus.CONFIRMED
+    assert [(h.old_status, h.new_status) for h in env.store.history] == [
+        (BookingStatus.PENDING, BookingStatus.CONFIRMED)
+    ]
+    assert env.log == ["commit"]
+    assert _service_errors(caplog), "the failed publish must be logged at ERROR by the service"

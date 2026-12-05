@@ -38,8 +38,11 @@ def engine() -> Iterator[Engine]:
 
 @pytest.fixture
 def db_session(engine: Engine) -> Iterator[Session]:
-    """A session on the in-memory engine, closed after the test."""
-    session = Session(engine)
+    """A session on the in-memory engine, closed after the test.
+
+    expire_on_commit=False matches the application's session_factory (app/core/db.py).
+    """
+    session = Session(engine, expire_on_commit=False)
     yield session
     session.close()
 
