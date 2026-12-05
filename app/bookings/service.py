@@ -13,6 +13,7 @@ Rules agreed in the M2 team plan:
   BookingConflict. Another user's booking gives the same NotFound as a missing one.
 """
 
+import logging
 from collections.abc import Callable
 from datetime import date, datetime
 from typing import Protocol
@@ -76,6 +77,8 @@ class BookingStore(Protocol):
     def commit(self) -> None:
         """Commit the current transaction."""
 
+
+logger = logging.getLogger(__name__)
 
 CLOSED_STATUSES = frozenset({BookingStatus.CANCELLED, BookingStatus.REJECTED})
 
@@ -201,7 +204,23 @@ class BookingService:
         event = None if event_type is None else self._event(event_type, booking)
         self._store.commit()
         if event is not None:
+            self._publish(event)
+
+    def _publish(self, event: BookingEvent) -> None:
+        """Publish after the commit; a failing publisher is logged, never raised.
+
+        EventPublisher.publish must not raise (app/core/interfaces.py). This guard holds the
+        service to the same rule: the booking is committed, so reporting an error now would make
+        the caller retry a change that already happened.
+        """
+        try:
             self._publisher.publish(event)
+        except Exception:  # pylint: disable=broad-exception-caught  # no-raise rule after commit (see docstring)
+            logger.exception(
+                "Publishing %s for booking %s failed after the commit",
+                type(event).__name__,
+                event.booking_id,
+            )
 
     def _event(self, event_type: type[BookingEvent], booking: Booking) -> BookingEvent:
         """Build an event about the booking from the values it holds now."""
