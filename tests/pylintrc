@@ -1,0 +1,19 @@
+# Pylint configuration for test code only (CAPA-06). CI runs:
+#     pylint tests --rcfile=tests/pylintrc --exit-zero > pylint-tests.txt
+# Application code keeps the stricter settings in pyproject.toml.
+#
+# Each disabled message is a false positive for pytest code, triaged in the M2 static analysis
+# report (docs/m2/hussnain-static-analysis.md, section 5). Every other message stays enabled, so
+# real findings in tests (for example line-too-long) remain visible in the report.
+
+[MESSAGES CONTROL]
+disable=
+    # SA-04: pytest injects a fixture by the name of the test's parameter, so the parameter always
+    # has the same name as the fixture function defined in the module or in conftest.py.
+    redefined-outer-name,
+    # SA-05: sessionmaker is a generic class in SQLAlchemy 2.x, so sessionmaker[Session] is valid
+    # at run time; astroid cannot infer that and reports it as unsubscriptable.
+    unsubscriptable-object,
+    # Test functions are named after the behaviour they check (test_<case>), which is what a
+    # docstring would repeat; the M2 baseline also ran with this message disabled.
+    missing-function-docstring,
