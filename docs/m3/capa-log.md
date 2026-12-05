@@ -96,3 +96,32 @@ Assign the next available CAPA ID only after reconciling the authoritative CAPA-
 - `app/approvals/policies.py`; PR #26; commits `93e92e3`, `3e94cc4` (CAPA-08).
 
 **Before final submission:** Replace every “pending” field with a verified outcome or a justified open disposition. Preserve the original inspection's CAPA numbering; do not claim a defect is closed merely because 207 tests passed on an earlier baseline.
+
+
+## Evidence Reconciliation - 5 December 2026
+
+### Verified M2 and M3 corrective actions
+
+| CAPA | Evidence | Current disposition |
+|---|---|---|
+| CAPA-01 | Local SQLAlchemy installation workaround; subsequent pytest runs successful | Resolved locally; portability validation remains separate |
+| CAPA-02 | FR-06 Pylint corrections in `252f1d9`; Pylint 10.00/10 | Closed |
+| CAPA-03 | FR-08 Approval API implemented and integrated; 207 local tests passed in M2 | Implementation gap resolved |
+| CAPA-04 | PR #12 retargeted to `develop`; FR-06 changes subsequently integrated | Corrected |
+| CAPA-05 | M2 baseline tests available; final frozen-build coverage and CI evidence not yet recorded here | Pending final M3 evidence |
+| CAPA-06 | SA-04 and SA-05 in `docs/m2/hussnain-static-analysis.md` | Open pending Hussnain's test-lint and CI changes |
+| CAPA-07 | SA-10 in `docs/m2/hussnain-static-analysis.md` | Open pending Danish's and Bilal's test-line corrections |
+| CAPA-08 | Policy refactor `93e92e3`; suppression correction `3e94cc4`; PR #26 merged as `06cb35d`; 207 tests passed; Pylint 10.00/10 | Implemented and locally verified |
+
+### Inspection follow-up
+
+INS-01 through INS-18 are tracked in the M3 team plan.
+The inspection recorded six Major and twelve Minor findings.
+
+Formal closure requires:
+- The corresponding corrective commit.
+- A regression test or other reproducible verification.
+- Evidence that the fix was merged into `develop`.
+- Independent verification by Danish Ahmed where required.
+
+The exact INS-to-CAPA mapping and closure results must be reconciled against the original M2 Fagan inspection report and the final M3 audit. No unverified inspection item is marked closed by this update.
