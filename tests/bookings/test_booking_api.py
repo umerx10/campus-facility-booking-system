@@ -13,11 +13,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 
+from app.approvals.policies import policy_for
 from app.bookings.models import Booking
 from app.bookings.repository import BookingRepository
 from app.bookings.router import get_booking_service
 from app.bookings.service import BookingService
-from app.core.deps import CurrentUser
+from app.core.deps import CurrentUser, get_current_user
 from app.core.enums import Role
 from app.facilities.lookup import SqlFacilityLookup
 from app.facilities.models import Facility, FacilityOperatingHours
@@ -390,3 +391,160 @@ def test_one_minute_booking_is_accepted(
 
     assert response.status_code == 201
     assert response.json()["status"] == "CONFIRMED"
+
+
+# ======== FR-07: POST /bookings/{id}/reschedule ========
+
+
+def _reschedule(api: TestClient, booking_id: int, start: str, end: str):  # type: ignore[no-untyped-def]
+    return api.post(
+        f"/bookings/{booking_id}/reschedule", json={"start_at": start, "end_at": end}
+    )
+
+
+def test_owner_reschedules_to_a_free_slot(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+
+    response = _reschedule(api, booking["id"], "2026-11-23T14:00:00", "2026-11-23T15:00:00")
+    history = api.get(f"/bookings/{booking['id']}/history")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["id"], body["status"]) == (booking["id"], "CONFIRMED")
+    assert (body["start_at"], body["end_at"]) == ("2026-11-23T14:00:00", "2026-11-23T15:00:00")
+    assert [(h["old_status"], h["new_status"]) for h in history.json()] == [
+        (None, "CONFIRMED"),
+        ("CONFIRMED", "CONFIRMED"),
+    ]
+
+
+def test_reschedule_onto_a_slot_overlapping_only_itself_returns_200(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T12:00:00").json()
+
+    response = _reschedule(api, booking["id"], "2026-11-23T11:00:00", "2026-11-23T13:00:00")
+
+    assert response.status_code == 200
+
+
+def test_reschedule_onto_another_confirmed_booking_returns_409(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, OTHER_ID)
+    _book(api, world["lab"], "2026-11-23T14:00:00", "2026-11-23T15:00:00")
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+
+    response = _reschedule(api, booking["id"], "2026-11-23T14:30:00", "2026-11-23T15:30:00")
+
+    assert response.status_code == 409
+    assert response.json()["error"] == "BookingConflict"
+
+
+def test_reschedule_of_another_users_booking_returns_404(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+    as_user(Role.STUDENT, OTHER_ID)
+
+    response = _reschedule(api, booking["id"], "2026-11-23T14:00:00", "2026-11-23T15:00:00")
+
+    assert response.status_code == 404
+
+
+def test_reschedule_of_a_cancelled_booking_returns_409(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+    api.post(f"/bookings/{booking['id']}/cancel")
+
+    response = _reschedule(api, booking["id"], "2026-11-23T14:00:00", "2026-11-23T15:00:00")
+
+    assert response.status_code == 409
+
+
+def test_reschedule_on_a_restricted_facility_returns_pending(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(api, world["hall"], "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+    as_user(Role.ADMIN, ADMIN_ID)
+    api.post(f"/approvals/{booking['id']}/approve")
+    as_user(Role.STUDENT, STUDENT_ID)
+
+    response = _reschedule(api, booking["id"], "2026-11-23T14:00:00", "2026-11-23T15:00:00")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "PENDING"
+
+
+def test_reschedule_without_authentication_returns_401(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+    app.dependency_overrides.pop(get_current_user)
+
+    response = _reschedule(api, booking["id"], "2026-11-23T14:00:00", "2026-11-23T15:00:00")
+
+    assert response.status_code == 401
+
+
+@pytest.fixture
+def api_with_policies(client: TestClient, db_session: Session) -> Iterator[TestClient]:
+    """Like `api`, but with the real role policies (FR-06)."""
+
+    def _service() -> BookingService:
+        return BookingService(
+            repository=BookingRepository(db_session),
+            facilities=SqlFacilityLookup(db_session),
+            policy_for=policy_for,
+            publisher=FakePublisher([]),
+            now=lambda: NOW,
+        )
+
+    app.dependency_overrides[get_booking_service] = _service
+    yield client
+
+
+def test_student_reschedule_longer_than_two_hours_returns_422(
+    api_with_policies: TestClient,
+    as_user: Callable[..., CurrentUser],
+    world: dict[str, Facility],
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(
+        api_with_policies, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00"
+    ).json()
+
+    response = _reschedule(
+        api_with_policies, booking["id"], "2026-11-23T14:00:00", "2026-11-23T16:30:00"
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "PolicyViolation"
+
+
+def test_admin_reschedule_of_a_students_booking_applies_the_students_limit(
+    api_with_policies: TestClient,
+    as_user: Callable[..., CurrentUser],
+    world: dict[str, Facility],
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    booking = _book(
+        api_with_policies, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00"
+    ).json()
+    as_user(Role.ADMIN, ADMIN_ID)
+
+    response = _reschedule(
+        api_with_policies, booking["id"], "2026-11-23T14:00:00", "2026-11-23T16:30:00"
+    )
+
+    assert response.status_code == 422

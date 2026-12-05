@@ -221,3 +221,93 @@ def test_approval_racing_a_direct_request_confirms_exactly_one_booking_per_slot(
         ).scalar_one()
     assert confirmed == SLOTS
     assert overlapping_pairs == 0
+
+
+# ======== FR-07: a reschedule races a new request for the same free slot ========
+#
+# For each slot, user 1 moves an existing CONFIRMED booking (on day `slot`, 08:00) to 10:00 the
+# same day while user 2 requests 10:00 directly. Exactly one of them may hold 10:00.
+
+
+def _seed_confirmed(factory: sessionmaker[Session], facility: FacilityInfo) -> list[int]:
+    """One CONFIRMED 08:00-09:00 booking of user 1 per slot; returns their ids in slot order."""
+    with factory() as session:
+        repository = BookingRepository(session)
+        ids = []
+        for slot in range(SLOTS):
+            start = datetime(2026, 11, 23, 8, 0) + timedelta(days=slot)
+            booking = repository.add(
+                1, facility.id, start, start + timedelta(hours=1), BookingStatus.CONFIRMED
+            )
+            repository.add_history(booking.id, None, BookingStatus.CONFIRMED, NOW, 1)
+            ids.append(booking.id)
+        repository.commit()
+        return ids
+
+
+def _move(
+    factory: sessionmaker[Session],
+    facility: FacilityInfo,
+    booking_id: int,
+    start: datetime,
+    barrier: threading.Barrier,
+    results: list[str],
+) -> None:
+    barrier.wait()
+    with factory() as session:
+        try:
+            _service(session, facility).reschedule(
+                booking_id, CurrentUser(id=1, role=Role.STUDENT), start, start + timedelta(hours=1)
+            )
+            results.append("moved")
+        except BookingConflict:
+            results.append("conflict")
+
+
+def test_reschedule_racing_a_new_request_lets_exactly_one_take_the_slot(
+    session_factory_file: sessionmaker[Session],
+) -> None:
+    facility = _seed(session_factory_file)
+    booking_ids = _seed_confirmed(session_factory_file, facility)
+    outcomes = []
+
+    for slot, booking_id in enumerate(booking_ids):
+        start = datetime(2026, 11, 23, 10, 0) + timedelta(days=slot)
+        barrier = threading.Barrier(2)
+        results: list[str] = []
+        threads = [
+            threading.Thread(
+                target=_move,
+                args=(session_factory_file, facility, booking_id, start, barrier, results),
+            ),
+            threading.Thread(
+                target=_request_directly,
+                args=(session_factory_file, facility, start, barrier, results),
+            ),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+        outcomes.append(sorted(results))
+
+    assert all(
+        outcome in (["conflict", "moved"], ["conflict", "requested"]) for outcome in outcomes
+    ), outcomes
+    with session_factory_file() as session:
+        at_ten = session.execute(
+            text(
+                "SELECT COUNT(*) FROM bookings "
+                "WHERE status = 'CONFIRMED' AND time(start_at) = '10:00:00'"
+            )
+        ).scalar_one()
+        overlapping_pairs = session.execute(
+            text(
+                "SELECT COUNT(*) FROM bookings a JOIN bookings b "
+                "ON a.id < b.id AND a.facility_id = b.facility_id "
+                "AND a.start_at < b.end_at AND b.start_at < a.end_at "
+                "WHERE a.status = 'CONFIRMED' AND b.status = 'CONFIRMED'"
+            )
+        ).scalar_one()
+    assert at_ten == SLOTS
+    assert overlapping_pairs == 0

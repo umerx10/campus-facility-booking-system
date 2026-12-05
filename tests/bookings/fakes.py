@@ -22,6 +22,8 @@ class FakeStore:
         self.bookings: dict[int, Booking] = {}
         self.history: list[BookingHistory] = []
         self.status_changes: list[tuple[int, BookingStatus]] = []
+        self.moves: list[tuple[int, datetime, datetime]] = []
+        self.roles: dict[int, Role] = {}
         self.log = log
         self._next_id = 1
 
@@ -47,6 +49,13 @@ class FakeStore:
 
     def get(self, booking_id: int) -> Booking | None:
         return self.bookings.get(booking_id)
+
+    def set_interval(self, booking: Booking, start: datetime, end: datetime) -> None:
+        self.moves.append((booking.id, start, end))
+        booking.start_at, booking.end_at = start, end
+
+    def user_role(self, user_id: int) -> Role:
+        return self.roles[user_id]
 
     def set_status(self, booking: Booking, status: BookingStatus) -> None:
         self.status_changes.append((booking.id, status))
