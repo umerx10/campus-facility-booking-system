@@ -1,8 +1,8 @@
 # CFBS Milestone 3 - Corrective and Preventive Action (CAPA) Log
 
 **Prepared by:** Muhammad Umer, SE431 M3 lead  
-**Status:** Working draft for final audit; evidence will be reconciled on the frozen M3 build  
-**Previous baselines:** M1 risk/RTM, `docs/m2/capa-log.md`, Fagan inspection recorded in `m2-se431-report.tex`  
+**Status:** Working draft for final audit; evidence will be reconciled on the frozen M3 build
+**Previous baselines:** M1 risk/RTM, `docs/m2/capa-log.md`, Fagan inspection recorded in `m2-se431-report.tex`
 **Final release:** `m3-final` - **not yet verified in this draft**
 
 ## 1. Scope and control rules
