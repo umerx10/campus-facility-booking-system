@@ -5,7 +5,7 @@ that events are published only after the commit.
 """
 
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 
 from app.core.deps import CurrentUser
 from app.core.enums import BookingStatus, Role
@@ -21,6 +21,7 @@ class FakeStore:
     def __init__(self, log: list[str]) -> None:
         self.bookings: dict[int, Booking] = {}
         self.history: list[BookingHistory] = []
+        self.status_changes: list[tuple[int, BookingStatus]] = []
         self.log = log
         self._next_id = 1
 
@@ -46,6 +47,10 @@ class FakeStore:
 
     def get(self, booking_id: int) -> Booking | None:
         return self.bookings.get(booking_id)
+
+    def set_status(self, booking: Booking, status: BookingStatus) -> None:
+        self.status_changes.append((booking.id, status))
+        booking.status = status
 
     def find_confirmed_overlaps(
         self, facility_id: int, start: datetime, end: datetime, exclude_id: int | None = None
@@ -88,12 +93,16 @@ class FakeStore:
         return [b for b in self.bookings.values() if b.status == BookingStatus.PENDING]
 
     def confirmed_on(self, facility_id: int, day: date) -> list[Booking]:
+        """Same rule as the real query: the booking overlaps [day 00:00, next day 00:00)."""
+        day_start = datetime.combine(day, time.min)
+        day_end = day_start + timedelta(days=1)
         return [
             b
             for b in self.bookings.values()
             if b.facility_id == facility_id
             and b.status == BookingStatus.CONFIRMED
-            and b.start_at.date() == day
+            and b.start_at < day_end
+            and day_start < b.end_at
         ]
 
     def commit(self) -> None:
