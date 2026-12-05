@@ -10,7 +10,7 @@ from datetime import datetime, time
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 
 from app.bookings.models import Booking
@@ -273,3 +273,106 @@ def test_schedule_lists_that_days_confirmed_bookings_only(
 
     assert response.status_code == 200
     assert [b["id"] for b in response.json()] == [kept["id"]]
+
+
+# ======== M3: inspection Major defects (INS-05, INS-02) ========
+
+# ---- INS-05: the schedule hides who made other users' bookings ----
+
+
+def _two_students_book_the_lab(
+    api: TestClient, as_user: Callable[..., CurrentUser], lab: Facility
+) -> tuple[int, int]:
+    as_user(Role.STUDENT, STUDENT_ID)
+    mine = _book(api, lab, "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+    as_user(Role.STUDENT, OTHER_ID)
+    theirs = _book(api, lab, "2026-11-23T12:00:00", "2026-11-23T13:00:00").json()
+    return mine["id"], theirs["id"]
+
+
+def test_schedule_hides_id_and_user_of_another_students_booking(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    mine_id, _theirs_id = _two_students_book_the_lab(api, as_user, world["lab"])
+    as_user(Role.STUDENT, STUDENT_ID)
+
+    response = api.get(f"/bookings/schedule?facility_id={world['lab'].id}&date=2026-11-23")
+
+    assert response.status_code == 200
+    mine, theirs = response.json()
+    assert (mine["id"], mine["user_id"]) == (mine_id, STUDENT_ID)
+    assert (mine["start_at"], mine["end_at"]) == ("2026-11-23T10:00:00", "2026-11-23T11:00:00")
+    assert theirs.get("id") is None
+    assert theirs.get("user_id") is None
+    assert (theirs["start_at"], theirs["end_at"]) == ("2026-11-23T12:00:00", "2026-11-23T13:00:00")
+
+
+def test_schedule_shows_an_admin_every_id_and_user(
+    api: TestClient, as_user: Callable[..., CurrentUser], world: dict[str, Facility]
+) -> None:
+    mine_id, theirs_id = _two_students_book_the_lab(api, as_user, world["lab"])
+    as_user(Role.ADMIN, ADMIN_ID)
+
+    response = api.get(f"/bookings/schedule?facility_id={world['lab'].id}&date=2026-11-23")
+
+    assert response.status_code == 200
+    assert [(b["id"], b["user_id"]) for b in response.json()] == [
+        (mine_id, STUDENT_ID),
+        (theirs_id, OTHER_ID),
+    ]
+
+
+# ---- INS-02: no SQL after the COMMIT of a booking change ----
+
+
+@pytest.fixture
+def sql_trace(engine: Engine) -> Iterator[list[str]]:
+    """Every statement the test engine runs, in order, with "COMMIT" for each commit."""
+    trace: list[str] = []
+
+    def _statement(_conn, _cursor, statement, *_rest):  # type: ignore[no-untyped-def]
+        trace.append(statement)
+
+    def _commit(_conn):  # type: ignore[no-untyped-def]
+        trace.append("COMMIT")
+
+    event.listen(engine, "before_cursor_execute", _statement)
+    event.listen(engine, "commit", _commit)
+    yield trace
+    event.remove(engine, "before_cursor_execute", _statement)
+    event.remove(engine, "commit", _commit)
+
+
+def test_requesting_a_booking_runs_no_sql_after_the_commit(
+    api: TestClient,
+    as_user: Callable[..., CurrentUser],
+    world: dict[str, Facility],
+    sql_trace: list[str],
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    sql_trace.clear()
+
+    response = _book(api, world["lab"], "2026-11-23T10:00:00", "2026-11-23T11:00:00")
+
+    assert response.status_code == 201
+    assert any(statement.startswith("INSERT INTO bookings") for statement in sql_trace)
+    assert sql_trace[sql_trace.index("COMMIT") + 1 :] == []
+
+
+def test_approving_a_booking_runs_no_sql_after_the_commit(
+    api: TestClient,
+    as_user: Callable[..., CurrentUser],
+    world: dict[str, Facility],
+    sql_trace: list[str],
+) -> None:
+    as_user(Role.STUDENT, STUDENT_ID)
+    pending = _book(api, world["hall"], "2026-11-23T10:00:00", "2026-11-23T11:00:00").json()
+    as_user(Role.ADMIN, ADMIN_ID)
+    sql_trace.clear()
+
+    response = api.post(f"/approvals/{pending['id']}/approve")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "CONFIRMED"
+    assert any(statement.startswith("UPDATE bookings") for statement in sql_trace)
+    assert sql_trace[sql_trace.index("COMMIT") + 1 :] == []
