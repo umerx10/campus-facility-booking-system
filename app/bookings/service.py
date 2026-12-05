@@ -137,6 +137,8 @@ class BookingService:
         """
         self._require_admin(actor)
         booking = self._get_pending(booking_id)
+        if booking.start_at < self._now():
+            raise InvalidBookingTime(f"Booking {booking_id} has already started")
         facility = self._facilities.get_facility(booking.facility_id)
         self._check_available(facility, booking.start_at, booking.end_at)
         self._check_no_conflict(
