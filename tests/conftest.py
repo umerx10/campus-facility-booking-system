@@ -29,7 +29,10 @@ from app.main import app
 
 @pytest.fixture
 def engine() -> Iterator[Engine]:
-    """In-memory database. StaticPool keeps one connection, so every session sees the same tables."""
+    """In-memory database.
+
+    StaticPool keeps one connection, so every session sees the same tables.
+    """
     test_engine = make_engine("sqlite://", poolclass=StaticPool)
     Base.metadata.create_all(test_engine)
     yield test_engine
@@ -85,5 +88,8 @@ def file_engine(tmp_path: Path) -> Iterator[Engine]:
 
 @pytest.fixture
 def session_factory_file(file_engine: Engine) -> sessionmaker[Session]:
-    """Session factory on the file database, for code that opens its own sessions (worker threads)."""
+    """Session factory on the file database.
+
+    For code that opens its own sessions, such as worker threads.
+    """
     return sessionmaker(bind=file_engine)
