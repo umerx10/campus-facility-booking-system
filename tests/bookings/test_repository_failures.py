@@ -158,8 +158,11 @@ def test_write_blocked_by_another_writer_raises_data_store_unavailable_and_rolls
 
 @pytest.fixture
 def api_on_file(impatient_engine: Engine) -> Iterator[TestClient]:
-    """The app as a student, with the booking service on a session of the impatient engine."""
-    session = Session(impatient_engine)
+    """The app as a student, with the booking service on a session of the impatient engine.
+
+    The session is configured like the application's session_factory (expire_on_commit=False).
+    """
+    session = Session(impatient_engine, expire_on_commit=False)
 
     def _service() -> BookingService:
         return BookingService(
