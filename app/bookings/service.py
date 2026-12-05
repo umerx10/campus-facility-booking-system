@@ -27,6 +27,7 @@ from app.core.exceptions import (
     FacilityUnavailable,
     InvalidBookingTime,
     NotFound,
+    UnauthorizedOperation,
 )
 from app.core.interfaces import BookingPolicy, EventPublisher, FacilityInfo, FacilityLookup
 
@@ -130,7 +131,11 @@ class BookingService:
         return self._change_status(booking, BookingStatus.CANCELLED, actor, BookingCancelled)
 
     def confirm_pending(self, booking_id: int, actor: CurrentUser) -> Booking:
-        """Approve a PENDING booking after rechecking availability in the same transaction."""
+        """Approve a PENDING booking after rechecking availability in the same transaction.
+
+        Administrators only (UnauthorizedOperation otherwise).
+        """
+        self._require_admin(actor)
         booking = self._get_pending(booking_id)
         facility = self._facilities.get_facility(booking.facility_id)
         self._check_available(facility, booking.start_at, booking.end_at)
@@ -140,12 +145,14 @@ class BookingService:
         return self._change_status(booking, BookingStatus.CONFIRMED, actor, BookingConfirmed)
 
     def reject_pending(self, booking_id: int, actor: CurrentUser) -> Booking:
-        """Reject a PENDING booking."""
+        """Reject a PENDING booking. Administrators only."""
+        self._require_admin(actor)
         booking = self._get_pending(booking_id)
         return self._change_status(booking, BookingStatus.REJECTED, actor, BookingRejected)
 
-    def list_pending(self) -> list[Booking]:
-        """Return the bookings waiting for an administrator's decision."""
+    def list_pending(self, actor: CurrentUser) -> list[Booking]:
+        """Return the bookings waiting for an administrator's decision. Administrators only."""
+        self._require_admin(actor)
         return self._store.list_pending()
 
     def list_for_user(self, user_id: int) -> list[Booking]:
@@ -160,6 +167,16 @@ class BookingService:
     def schedule(self, facility_id: int, day: date) -> list[Booking]:
         """Return the facility's CONFIRMED bookings on that day (FR-03)."""
         return self._store.confirmed_on(facility_id, day)
+
+    @staticmethod
+    def _require_admin(actor: CurrentUser) -> None:
+        """Raise UnauthorizedOperation unless the actor is an administrator.
+
+        The approval routes check the role too; the service checks it again so the rule holds for
+        every caller of the service, not only the HTTP API.
+        """
+        if actor.role != Role.ADMIN:
+            raise UnauthorizedOperation("Only an administrator may decide or list pending bookings")
 
     def _get_visible(self, booking_id: int, actor: CurrentUser) -> Booking:
         """Return the booking if the actor owns it or is an administrator.

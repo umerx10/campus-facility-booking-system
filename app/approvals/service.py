@@ -26,7 +26,7 @@ class PendingBookingActions(Protocol):
     ) -> Booking:
         """Reject a pending booking."""
 
-    def list_pending(self) -> list[Booking]:
+    def list_pending(self, actor: CurrentUser) -> list[Booking]:
         """Return all pending bookings."""
 
 
@@ -58,4 +58,4 @@ class ApprovalService:
     def list_pending(self, actor: CurrentUser) -> list[Booking]:
         """List pending bookings for an administrator."""
         self._require_admin(actor)
-        return self._booking_actions.list_pending()
+        return self._booking_actions.list_pending(actor)
