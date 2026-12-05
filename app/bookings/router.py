@@ -16,6 +16,7 @@ from app.bookings.publisher import booking_events
 from app.bookings.repository import BookingRepository
 from app.bookings.schemas import (
     BookingHistoryOut,
+    BookingInterval,
     BookingOut,
     BookingRequest,
     ScheduleSlotOut,
@@ -87,3 +88,12 @@ def booking_history(
 def cancel_booking(booking_id: int, user: UserDep, service: ServiceDep) -> BookingOut:
     """Cancel one of the caller's bookings (an administrator may cancel any)."""
     return BookingOut.model_validate(service.cancel(booking_id, user))
+
+
+@router.post("/{booking_id}/reschedule")
+def reschedule_booking(
+    booking_id: int, body: BookingInterval, user: UserDep, service: ServiceDep
+) -> BookingOut:
+    """Move one of the caller's open bookings to a new slot (an administrator may move any)."""
+    booking = service.reschedule(booking_id, user, body.start_at, body.end_at)
+    return BookingOut.model_validate(booking)

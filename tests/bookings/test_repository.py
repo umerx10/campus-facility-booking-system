@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.bookings.models import Booking
 from app.bookings.repository import BookingRepository
 from app.core.enums import BookingStatus, Role
 from app.facilities.models import Facility
@@ -164,3 +165,23 @@ def test_set_status_writes_the_new_status_to_the_database(
     ).scalar_one()
     assert booking.status == BookingStatus.CONFIRMED
     assert stored == "CONFIRMED"
+
+
+# ---- FR-07: what reschedule needs from the store ----
+
+
+def test_set_interval_writes_the_new_times_to_the_database(
+    repository: BookingRepository, db_session: Session
+) -> None:
+    booking = repository.add(USER_ID, LAB_ID, at(10), at(12), BookingStatus.CONFIRMED)
+
+    repository.set_interval(booking, at(14), at(15))
+
+    db_session.expire_all()
+    stored = db_session.get(Booking, booking.id)
+    assert stored is not None
+    assert (stored.start_at, stored.end_at) == (at(14), at(15))
+
+
+def test_user_role_reads_the_owners_role(repository: BookingRepository) -> None:
+    assert repository.user_role(USER_ID) == Role.STUDENT

@@ -651,3 +651,177 @@ def test_cancelling_a_booking_in_a_status_added_later_conflicts(env: Env) -> Non
     assert booking.status == "EXPIRED"
     assert env.store.history == []
     assert env.publisher.events == []
+
+
+# ======== FR-07: reschedule ========
+
+
+@pytest.fixture
+def rs(env: Env) -> Env:
+    """The usual environment, with the users' roles known to the store."""
+    env.store.roles = {
+        STUDENT.id: Role.STUDENT,
+        OTHER_STUDENT.id: Role.STUDENT,
+        FACULTY.id: Role.FACULTY,
+        ADMIN.id: Role.ADMIN,
+    }
+    return env
+
+
+def _confirmed(env: Env, start: datetime, end: datetime, user: CurrentUser = STUDENT) -> int:
+    booking = env.service.request_booking(user, LAB.id, start, end)
+    _reset_records(env)
+    env.store.status_changes.clear()
+    env.policy.calls.clear()
+    env.policy_for.roles.clear()
+    return booking.id
+
+
+def test_owner_moves_a_confirmed_booking_to_a_free_slot(rs: Env) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+
+    moved = rs.service.reschedule(booking_id, STUDENT, at(14), at(15))
+
+    assert (moved.id, moved.status) == (booking_id, BookingStatus.CONFIRMED)
+    assert (moved.start_at, moved.end_at) == (at(14), at(15))
+    assert rs.store.moves == [(booking_id, at(14), at(15))]
+    assert [(h.old_status, h.new_status, h.actor_id, h.changed_at) for h in rs.store.history] == [
+        (BookingStatus.CONFIRMED, BookingStatus.CONFIRMED, STUDENT.id, NOW)
+    ]
+    assert rs.publisher.events == [
+        BookingConfirmed(
+            booking_id=booking_id, user_id=STUDENT.id, facility_id=LAB.id, occurred_at=NOW
+        )
+    ]
+    assert rs.log == ["commit", "publish:BookingConfirmed"]
+
+
+def test_moving_onto_a_slot_that_overlaps_only_itself_is_allowed(rs: Env) -> None:
+    booking_id = _confirmed(rs, at(10), at(12))
+
+    moved = rs.service.reschedule(booking_id, STUDENT, at(11), at(13))
+
+    assert (moved.start_at, moved.end_at, moved.status) == (
+        at(11),
+        at(13),
+        BookingStatus.CONFIRMED,
+    )
+
+
+def test_moving_onto_another_confirmed_booking_conflicts_and_changes_nothing(rs: Env) -> None:
+    _confirmed(rs, at(12), at(13), OTHER_STUDENT)
+    booking_id = _confirmed(rs, at(10), at(11))
+
+    with pytest.raises(BookingConflict):
+        rs.service.reschedule(booking_id, STUDENT, at(12, 30), at(13, 30))
+
+    booking = rs.store.bookings[booking_id]
+    assert (booking.start_at, booking.end_at, booking.status) == (
+        at(10),
+        at(11),
+        BookingStatus.CONFIRMED,
+    )
+    assert rs.store.history == []
+    assert rs.log == []
+
+
+def test_rescheduling_another_users_booking_looks_like_not_found(rs: Env) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+
+    with pytest.raises(NotFound):
+        rs.service.reschedule(booking_id, OTHER_STUDENT, at(14), at(15))
+
+    assert rs.store.moves == []
+
+
+def test_rescheduling_an_unknown_booking_raises_not_found(rs: Env) -> None:
+    with pytest.raises(NotFound):
+        rs.service.reschedule(999, ADMIN, at(14), at(15))
+
+
+def test_admin_reschedules_under_the_owners_role_policy(rs: Env) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+
+    moved = rs.service.reschedule(booking_id, ADMIN, at(14), at(15))
+
+    assert moved.status == BookingStatus.CONFIRMED
+    assert rs.policy_for.roles == [Role.STUDENT]
+    assert rs.policy.calls == [(STUDENT, LAB, at(14), at(15))]
+    assert rs.store.history[0].actor_id == ADMIN.id
+
+
+@pytest.mark.parametrize("status", [BookingStatus.CANCELLED, BookingStatus.REJECTED])
+def test_rescheduling_a_closed_booking_conflicts(rs: Env, status: BookingStatus) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+    rs.store.bookings[booking_id].status = status
+
+    with pytest.raises(BookingConflict):
+        rs.service.reschedule(booking_id, STUDENT, at(14), at(15))
+
+    assert rs.store.moves == []
+    assert rs.store.history == []
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [(at(7), at(9)), (at(15), at(14)), (at(14), at(14))],
+    ids=["starts in the past", "end before start", "end == start"],
+)
+def test_rescheduling_to_an_invalid_interval_is_invalid(
+    rs: Env, start: datetime, end: datetime
+) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+
+    with pytest.raises(InvalidBookingTime):
+        rs.service.reschedule(booking_id, STUDENT, start, end)
+
+    assert rs.store.moves == []
+
+
+def test_rescheduling_outside_operating_hours_is_unavailable(rs: Env) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+    rs.lookup.open = False
+
+    with pytest.raises(FacilityUnavailable):
+        rs.service.reschedule(booking_id, STUDENT, at(14), at(15))
+
+    assert rs.store.moves == []
+
+
+def test_rescheduling_against_the_role_policy_is_refused(rs: Env) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+    rs.policy.violation = "Students may book at most 2 h"
+
+    with pytest.raises(PolicyViolation):
+        rs.service.reschedule(booking_id, STUDENT, at(14), at(17))
+
+    assert rs.store.moves == []
+    assert rs.log == []
+
+
+def test_rescheduling_on_a_restricted_facility_needs_approval_again(rs: Env) -> None:
+    pending = rs.service.request_booking(STUDENT, HALL.id, at(10), at(11))
+    rs.service.confirm_pending(pending.id, ADMIN)
+    _reset_records(rs)
+
+    moved = rs.service.reschedule(pending.id, STUDENT, at(14), at(15))
+
+    assert moved.status == BookingStatus.PENDING
+    assert [(h.old_status, h.new_status) for h in rs.store.history] == [
+        (BookingStatus.CONFIRMED, BookingStatus.PENDING)
+    ]
+    assert rs.publisher.events == []
+    assert rs.log == ["commit"]
+
+
+def test_rescheduling_accepts_timezone_aware_datetimes(rs: Env) -> None:
+    booking_id = _confirmed(rs, at(10), at(11))
+
+    moved = rs.service.reschedule(
+        booking_id,
+        STUDENT,
+        datetime(2026, 11, 23, 19, 0, tzinfo=PKT),
+        datetime(2026, 11, 23, 20, 0, tzinfo=PKT),
+    )
+
+    assert (moved.start_at, moved.end_at) == (at(14), at(15))

@@ -52,6 +52,12 @@ class BookingRepositoryProtocol(Protocol):
     def set_status(self, booking: Booking, status: BookingStatus) -> None:
         """Stage the booking's new status."""
 
+    def set_interval(self, booking: Booking, start: datetime, end: datetime) -> None:
+        """Stage the booking's new [start, end)."""
+
+    def user_role(self, user_id: int) -> Role:
+        """Return the role of the user (the booking's owner)."""
+
     def find_confirmed_overlaps(
         self, facility_id: int, start: datetime, end: datetime, exclude_id: int | None = None
     ) -> list[Booking]:
@@ -100,6 +106,7 @@ class ScheduleSlot:
     user_id: int | None = None
 
 
+# The open statuses: a booking in one of them may still be cancelled or rescheduled.
 CANCELLABLE_STATUSES = frozenset({BookingStatus.PENDING, BookingStatus.CONFIRMED})
 
 
@@ -161,6 +168,39 @@ class BookingService:
         return self._change_status(
             booking, BookingStatus.CANCELLED, actor, BookingCancelled, self._now()
         )
+
+    def reschedule(
+        self, booking_id: int, actor: CurrentUser, start: datetime, end: datetime
+    ) -> Booking:
+        """Move an open booking to [start, end) in one transaction (FR-07).
+
+        The owner or an administrator may move it. The new slot passes the same checks as a new
+        request, under the owner's role policy; the overlap check leaves out the booking itself.
+        A restricted facility sends the booking back to PENDING (nothing published); otherwise it
+        stays CONFIRMED and BookingConfirmed is published after the commit.
+        """
+        now = self._now()
+        start, end = to_naive_utc(start), to_naive_utc(end)
+        booking = self._get_visible(booking_id, actor)
+        if booking.status not in CANCELLABLE_STATUSES:
+            raise BookingConflict(
+                f"Booking {booking_id} is {booking.status} and cannot be rescheduled"
+            )
+        self._check_interval(start, end, now)
+        facility = self._facilities.get_facility(booking.facility_id)
+        self._check_available(facility, start, end)
+        owner = CurrentUser(id=booking.user_id, role=self._repository.user_role(booking.user_id))
+        self._policy_for(owner.role).validate(owner, facility, start, end)
+        confirmed = not facility.requires_approval
+        if confirmed:
+            self._check_no_conflict(facility.id, start, end, exclude_id=booking.id)
+        old_status = booking.status
+        new_status = BookingStatus.CONFIRMED if confirmed else BookingStatus.PENDING
+        self._repository.set_interval(booking, start, end)
+        self._repository.set_status(booking, new_status)
+        self._repository.add_history(booking.id, old_status, new_status, now, actor.id)
+        self._commit_then_publish(booking, BookingConfirmed if confirmed else None, now)
+        return booking
 
     def confirm_pending(self, booking_id: int, actor: CurrentUser) -> Booking:
         """Approve a PENDING booking after rechecking availability in the same transaction.
