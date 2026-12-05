@@ -12,7 +12,8 @@ GitHub Actions. Add a package only when needed, and pin it in `requirements.txt`
 ## Layout and ownership
 
 Only touch files in your own package. Changes to `app/core/` or `tests/conftest.py` go through a pull
-request reviewed by the M2 SE423 lead (Bilal).
+request reviewed by the M2 SE423 lead (Bilal). In M3 the same shared files, `app/main.py`, `.github/`
+and this contract are named in the pull request and also reviewed by Danish, who wrote the skeleton.
 
 | Path | Owner | Module |
 |---|---|---|
@@ -52,13 +53,14 @@ router -> service -> domain / policy -> repository -> SQLAlchemy models.
     `is_within_hours(facility_id, start, end) -> bool`; `overlaps_block(facility_id, start, end) -> bool`.
   - `BookingPolicy`: `validate(user: CurrentUser, facility: FacilityInfo, start, end) -> None`, raises
     `PolicyViolation`.
-  - `EventPublisher`: `subscribe(event_type, handler)`, `publish(event)`.
+  - `EventPublisher`: `subscribe(event_type, handler)`, `publish(event)`. `publish` must not raise
+    (M3 decision 3).
 - `events.py`: frozen dataclasses `BookingConfirmed`, `BookingRejected`, `BookingCancelled`, each with
   `booking_id`, `user_id`, `facility_id`, `occurred_at`.
 - `exceptions.py`: base `DomainError`; subclasses `NotFound` (404), `InvalidBookingTime` (422),
   `FacilityUnavailable` (409), `BookingConflict` (409), `PolicyViolation` (422),
-  `UnauthorizedOperation` (403), `AuthenticationFailed` (401). One handler in `app/main.py` maps them to
-  these HTTP codes.
+  `UnauthorizedOperation` (403), `AuthenticationFailed` (401), `DataStoreUnavailable` (503, M3
+  decision 1). One handler in `app/main.py` maps them to these HTTP codes.
 - Never write a bare `except Exception:` that swallows the error. Log with `logging.getLogger(__name__)`
   and re-raise a domain error.
 
@@ -86,6 +88,44 @@ Store times as UTC datetimes. Booking intervals are half-open `[start, end)`: tw
 - Notifications are dispatched after commit, asynchronously. A notification failure is logged and never
   rolls back a booking.
 - Concurrency tests use a temporary file database, not in-memory, so several connections compete for it.
+
+## M3 design decisions
+
+These follow from the M2 Fagan inspection of `app/bookings/` (defects INS-01 to INS-18) and from the
+one missing feature, reschedule (FR-07). They are binding for every module.
+
+1. **`DataStoreUnavailable` (503).** Raised when the database cannot complete a write: a lock wait
+   longer than `busy_timeout`, or any other `SQLAlchemyError` on flush or commit. Only repositories
+   catch SQLAlchemy exceptions: they roll back, log with `logger.exception` and raise
+   `DataStoreUnavailable` from the original error. Services never import SQLAlchemy (INS-06).
+2. **No SQL after COMMIT.** Sessions are created with `expire_on_commit=False` (`session_factory` in
+   `app/core/db.py`, `db_session` in `tests/conftest.py`), and a booking event is built from the
+   booking before the commit. Otherwise building the event or the response reloads the booking in a
+   new `BEGIN IMMEDIATE` transaction and holds the write lock until the request ends (INS-02).
+3. **`EventPublisher.publish` must not raise.** The Protocol states it, `BookingEventPublisher`
+   isolates its subscribers, and `BookingService` also guards the publish that follows a commit: it
+   logs the failure and returns the committed booking. This rule is the stated reason for the
+   `broad-exception-caught` suppression in `app/bookings/service.py` (INS-03).
+4. **Approval operations check the role inside the service.** `confirm_pending`, `reject_pending`
+   and `list_pending(actor)` raise `UnauthorizedOperation` unless the actor is an administrator, in
+   addition to the `require_role` check on the approval routes. `PendingBookingActions` in
+   `app/approvals/service.py` has the same `list_pending(actor)` signature (INS-04).
+5. **The schedule hides other users' bookings.** `BookingService.schedule(facility_id, day, actor)`
+   returns `ScheduleSlot` values: `start_at` and `end_at` for every CONFIRMED booking, `id` and
+   `user_id` only for the actor's own bookings or when the actor is an administrator (INS-05).
+6. **Reschedule (FR-07).** `BookingService.reschedule(booking_id, actor, start, end) -> Booking` and
+   `POST /bookings/{booking_id}/reschedule` with `{start_at, end_at}`. Owner or administrator (others
+   get `NotFound`); only PENDING or CONFIRMED (otherwise `BookingConflict`); the same checks as a new
+   request; the overlap check excludes the booking itself; one `BEGIN IMMEDIATE` transaction with a
+   history row. A non-restricted facility stays CONFIRMED and publishes `BookingConfirmed` after the
+   commit; a restricted facility goes back to PENDING and publishes nothing.
+7. **The clock is read once per change:** the same `now` is written to the history row and to the
+   event's `occurred_at` (INS-09).
+8. **Timezone-aware datetimes are accepted by the service** and converted to naive UTC (INS-10).
+9. **A pending booking whose slot has already started cannot be approved:** `confirm_pending` raises
+   `InvalidBookingTime` (INS-01).
+
+Decisions 6 to 8 are implemented by the pull requests that follow this one.
 
 ## Test-first rule (graded, follow exactly)
 
