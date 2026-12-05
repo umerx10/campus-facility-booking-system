@@ -15,6 +15,7 @@ Rules agreed in the M2 team plan:
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
@@ -80,6 +81,20 @@ class BookingStore(Protocol):
 
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ScheduleSlot:
+    """One CONFIRMED booking in a facility's schedule, as a particular caller may see it.
+
+    Everyone sees when the facility is taken. `id` and `user_id` are filled only for the caller's
+    own bookings and for an administrator; for anyone else's booking they are None.
+    """
+
+    start_at: datetime
+    end_at: datetime
+    id: int | None = None
+    user_id: int | None = None
 
 CLOSED_STATUSES = frozenset({BookingStatus.CANCELLED, BookingStatus.REJECTED})
 
@@ -166,9 +181,22 @@ class BookingService:
         booking = self._get_visible(booking_id, actor)
         return self._store.history_for(booking.id)
 
-    def schedule(self, facility_id: int, day: date) -> list[Booking]:
-        """Return the facility's CONFIRMED bookings on that day (FR-03)."""
-        return self._store.confirmed_on(facility_id, day)
+    def schedule(self, facility_id: int, day: date, actor: CurrentUser) -> list[ScheduleSlot]:
+        """Return the facility's CONFIRMED bookings on that day as the actor may see them (FR-03).
+
+        Other users' bookings are returned as times only, in line with the rule that another
+        user's booking is never identified to a non-administrator.
+        """
+        return [
+            self._slot_for(booking, actor) for booking in self._store.confirmed_on(facility_id, day)
+        ]
+
+    @staticmethod
+    def _slot_for(booking: Booking, actor: CurrentUser) -> ScheduleSlot:
+        """Build the schedule entry, with the booking's identity only if the actor may know it."""
+        if actor.role == Role.ADMIN or booking.user_id == actor.id:
+            return ScheduleSlot(booking.start_at, booking.end_at, booking.id, booking.user_id)
+        return ScheduleSlot(booking.start_at, booking.end_at)
 
     @staticmethod
     def _require_admin(actor: CurrentUser) -> None:
