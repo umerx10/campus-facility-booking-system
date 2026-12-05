@@ -8,6 +8,7 @@ Rules agreed in the M2 team plan:
 - A request for a restricted facility is stored as PENDING and does not reserve the slot.
 - Every status change writes a history row in the same transaction as the change.
 - Events are published only after the commit; creating a PENDING booking publishes nothing.
+  The event is built from the booking before the commit, so nothing reads the database after it.
 - Invalid state transitions (cancel a closed booking, decide a non-pending one) raise
   BookingConflict. Another user's booking gives the same NotFound as a missing one.
 """
@@ -110,10 +111,12 @@ class BookingService:
         self._check_available(facility, start, end)
         self._policy_for(user.role).validate(user, facility, start, end)
         if facility.requires_approval:
-            return self._create(user, facility_id, start, end, BookingStatus.PENDING)
+            booking = self._create(user, facility_id, start, end, BookingStatus.PENDING)
+            self._commit_then_publish(booking, None)
+            return booking
         self._check_no_conflict(facility_id, start, end)
         booking = self._create(user, facility_id, start, end, BookingStatus.CONFIRMED)
-        self._publish(BookingConfirmed, booking)
+        self._commit_then_publish(booking, BookingConfirmed)
         return booking
 
     def cancel(self, booking_id: int, actor: CurrentUser) -> Booking:
@@ -185,19 +188,28 @@ class BookingService:
         old_status = booking.status
         booking.status = new_status
         self._store.add_history(booking.id, old_status, new_status, self._now(), actor.id)
-        self._store.commit()
-        self._publish(event_type, booking)
+        self._commit_then_publish(booking, event_type)
         return booking
 
-    def _publish(self, event_type: type[BookingEvent], booking: Booking) -> None:
-        """Publish an event about the booking; called only after the commit."""
-        self._publisher.publish(
-            event_type(
-                booking_id=booking.id,
-                user_id=booking.user_id,
-                facility_id=booking.facility_id,
-                occurred_at=self._now(),
-            )
+    def _commit_then_publish(
+        self, booking: Booking, event_type: type[BookingEvent] | None
+    ) -> None:
+        """Commit the staged change, then publish its event (if it has one).
+
+        The event is built before the commit, so publishing never touches the database again.
+        """
+        event = None if event_type is None else self._event(event_type, booking)
+        self._store.commit()
+        if event is not None:
+            self._publisher.publish(event)
+
+    def _event(self, event_type: type[BookingEvent], booking: Booking) -> BookingEvent:
+        """Build an event about the booking from the values it holds now."""
+        return event_type(
+            booking_id=booking.id,
+            user_id=booking.user_id,
+            facility_id=booking.facility_id,
+            occurred_at=self._now(),
         )
 
     def _check_interval(self, start: datetime, end: datetime) -> None:
@@ -231,8 +243,7 @@ class BookingService:
         end: datetime,
         status: BookingStatus,
     ) -> Booking:
-        """Store the booking and its first history row in one transaction, then commit."""
+        """Stage the booking and its first history row in the current transaction."""
         booking = self._store.add(user.id, facility_id, start, end, status)
         self._store.add_history(booking.id, None, status, self._now(), user.id)
-        self._store.commit()
         return booking
