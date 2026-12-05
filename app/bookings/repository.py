@@ -14,8 +14,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.bookings.models import Booking, BookingHistory
-from app.core.enums import BookingStatus
+from app.core.enums import BookingStatus, Role
 from app.core.exceptions import DataStoreUnavailable
+from app.users.models import User
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,16 @@ class BookingRepository:
             Booking.start_at < end,
             start < Booking.end_at,
         )
+
+    def set_interval(self, booking: Booking, start: datetime, end: datetime) -> None:
+        """Stage the booking's new [start, end) (reschedule, FR-07)."""
+        booking.start_at, booking.end_at = start, end
+        with self._writing("move a booking"):
+            self._session.flush()
+
+    def user_role(self, user_id: int) -> Role:
+        """Return the role stored for the user (a booking's owner always exists: foreign key)."""
+        return self._session.scalars(select(User.role).where(User.id == user_id)).one()
 
     def set_status(self, booking: Booking, status: BookingStatus) -> None:
         """Stage the booking's new status (written with the transaction's other changes)."""
