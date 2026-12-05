@@ -1,12 +1,23 @@
-"""Database access for bookings and their history. All booking SQL lives here."""
+"""Database access for bookings and their history. All booking SQL lives here.
 
+This is also the only booking code that knows SQLAlchemy's exceptions: a write that the database
+cannot complete is rolled back, logged and re-raised as the domain error DataStoreUnavailable.
+"""
+
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.bookings.models import Booking, BookingHistory
 from app.core.enums import BookingStatus
+from app.core.exceptions import DataStoreUnavailable
+
+logger = logging.getLogger(__name__)
 
 
 class BookingRepository:
@@ -18,6 +29,22 @@ class BookingRepository:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    @contextmanager
+    def _writing(self, action: str) -> Iterator[None]:
+        """Run one flush or commit; on a database error roll back, log and raise a domain error.
+
+        Typical cause: another connection holds SQLite's lock for longer than `busy_timeout`.
+        The rollback leaves the session clean, so nothing half-written survives the request.
+        """
+        try:
+            yield
+        except SQLAlchemyError as exc:
+            self._session.rollback()
+            logger.exception("Booking store could not %s; the transaction was rolled back", action)
+            raise DataStoreUnavailable(
+                "The booking could not be saved because the database is busy; try again"
+            ) from exc
 
     def add(
         self,
@@ -32,7 +59,8 @@ class BookingRepository:
             user_id=user_id, facility_id=facility_id, start_at=start, end_at=end, status=status
         )
         self._session.add(booking)
-        self._session.flush()
+        with self._writing("add a booking"):
+            self._session.flush()
         return booking
 
     def get(self, booking_id: int) -> Booking | None:
@@ -71,7 +99,8 @@ class BookingRepository:
                 actor_id=actor_id,
             )
         )
-        self._session.flush()
+        with self._writing("add a history row"):
+            self._session.flush()
 
     def history_for(self, booking_id: int) -> list[BookingHistory]:
         """Return the booking's status changes, oldest first."""
@@ -114,4 +143,5 @@ class BookingRepository:
 
     def commit(self) -> None:
         """Commit the current transaction."""
-        self._session.commit()
+        with self._writing("commit"):
+            self._session.commit()
