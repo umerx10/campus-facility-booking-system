@@ -67,6 +67,12 @@ class BookingRepository:
         """Return the booking or None."""
         return self._session.get(Booking, booking_id)
 
+    def set_status(self, booking: Booking, status: BookingStatus) -> None:
+        """Stage the booking's new status (written with the transaction's other changes)."""
+        booking.status = status
+        with self._writing("change a booking's status"):
+            self._session.flush()
+
     def find_confirmed_overlaps(
         self, facility_id: int, start: datetime, end: datetime, exclude_id: int | None = None
     ) -> list[Booking]:
