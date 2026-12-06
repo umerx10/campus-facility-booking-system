@@ -78,7 +78,7 @@ explained in O1.
 |---|---|---|---|---|
 | CAPA-06 | Pylint false positives in test code (SA-04, SA-05) | Hussnain | `02e1549`, PR #31 (`75dd824`): `tests/pylintrc` disables SA-04 and SA-05 with a reason each; CI writes and uploads `pylint-tests.txt`. On `ec7f303`: tests rated 9.87, no SA-04/SA-05 messages. See O3 | Closed |
 | CAPA-07 | Five test lines over 100 characters (SA-10) | Danish, Bilal | Danish's four lines: `8b0193d`, PR #27 (`ec7f303`), no C0301 left in those files. Bilal's line `tests/integration/test_wiring.py:87` is still 101 characters on `ec7f303` | Open (Bilal's line) |
-| CAPA-08 | Three policy suppressions without a reason | Umer | `3e94cc4` removed one blank line only. On `ec7f303` the four `too-few-public-methods` suppressions in `app/approvals/policies.py` (lines 34, 52, 58, 65) still give no reason | Open: corrective action not effective |
+| CAPA-08 | Three policy suppressions without a reason | Umer | `3e94cc4` removed one blank line only. Follow-up PR #36 (`afc6fd3`, `5a9950a`, merge `f94d17d`): a reason comment above `_DurationLimitPolicy`; the suppressions on `StudentPolicy`, `FacultyPolicy` and `AdminPolicy` still give no reason. See O4 | Open: 1 of 4 suppressions justified |
 
 ### Observations
 
@@ -86,14 +86,17 @@ explained in O1.
   `tests/core/test_skeleton.py:201` E1101 `Instance of 'sessionmaker' has no 'kw' member`. CI runs
   test Pylint with `--exit-zero`, so it does not fail the build. It should be triaged in the test
   execution report.
-- **O4 (CAPA-08).** The commit title says the reason was stated, but the diff does not add one. This
-  is the only CAPA item where the commit message and the change disagree. Required action: add the
-  reason to each inline suppression (for example
+- **O4 (CAPA-08).** The title of `3e94cc4` says the reason was stated, but the diff does not add one.
+  The follow-up PR #36 justified one suppression of four, removed the docstring of
+  `_DurationLimitPolicy`, and replaced the subclass docstrings with ones that no longer state the
+  2 h and 4 h limits. Required action: add the reason to each of the three remaining inline
+  suppressions (for example
   `# pylint: disable=too-few-public-methods  # Strategy: one method by design (CAPA-02)`).
 
 ## 4. Final-build checks
 
-Run on `develop` at `ec7f303`, local, Python venv of the project:
+Run on `develop` at `ec7f303`, local, Python venv of the project. Re-run on `f94d17d` (6 Dec, after
+PR #36): the same results, coverage 1135 of 1156 statements and 94 of 106 branches.
 
 | Check | Result |
 |---|---|
@@ -113,6 +116,6 @@ Run on `develop` at `ec7f303`, local, Python venv of the project:
   refactoring items (INS-08, 16..18) were checked by review with the suite unchanged. CAPA-11..16
   are therefore closed.
 - Time to fix: inspection 22 Nov 2026, Major fixes merged 5 Dec 2026 (PR #28): 13 days.
-- CAPA-06: closed. CAPA-07: open until Bilal's line is wrapped. CAPA-08: reopened, the corrective
-  action was not effective (O4).
+- CAPA-06: closed. CAPA-07: open until Bilal's line is wrapped. CAPA-08: open, one of four
+  suppressions justified after PR #36 (O4).
 - To repeat on `m3-final`: section 4, plus the status of CAPA-07 and CAPA-08.
