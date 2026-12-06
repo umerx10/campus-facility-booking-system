@@ -77,7 +77,7 @@ explained in O1.
 | CAPA | Finding | Owner | Evidence | Status |
 |---|---|---|---|---|
 | CAPA-06 | Pylint false positives in test code (SA-04, SA-05) | Hussnain | `02e1549`, PR #31 (`75dd824`): `tests/pylintrc` disables SA-04 and SA-05 with a reason each; CI writes and uploads `pylint-tests.txt`. On `ec7f303`: tests rated 9.87, no SA-04/SA-05 messages. See O3 | Closed |
-| CAPA-07 | Five test lines over 100 characters (SA-10) | Danish, Bilal | Danish's four lines: `8b0193d`, PR #27 (`ec7f303`), no C0301 left in those files. Bilal's line `tests/integration/test_wiring.py:87` is still 101 characters on `ec7f303` and on `ca5a3ea` | Open (Bilal's line) |
+| CAPA-07 | Five test lines over 100 characters (SA-10) | Danish, Bilal | Danish's four lines: `8b0193d`, PR #27 (`ec7f303`), no C0301 left in those files. Bilal's line `tests/integration/test_wiring.py:87` (101 characters on `ca5a3ea`): wrapped in `bad905e`, PR #48; on the merge result of PR #48, Pylint `tests` (`--rcfile=tests/pylintrc`) reports no C0301 and the integration test passes | Closed |
 | CAPA-08 | Three policy suppressions without a reason | Umer | `3e94cc4` removed one blank line only. PR #36 (merge `f94d17d`): a reason above `_DurationLimitPolicy` only. PR #44 (`998c7d4`, merge `e5f0823`): a reason on the other three, but their docstrings deleted (Pylint `app` 9.97, 3 × C0115). PR #45 (`3d7928b`, merge `ca5a3ea`): docstrings restored. On `ca5a3ea` all four suppressions give a reason, Pylint `app` 10.00, 291 passed. See O4 | Closed |
 
 ### Observations
@@ -118,5 +118,5 @@ branches.
   refactoring items (INS-08, 16..18) were checked by review with the suite unchanged. CAPA-11..16
   are therefore closed.
 - Time to fix: inspection 22 Nov 2026, Major fixes merged 5 Dec 2026 (PR #28): 13 days.
-- CAPA-06: closed. CAPA-08: closed after PR #45 (O4). CAPA-07: open until Bilal's line is wrapped.
-- To repeat on `m3-final`: section 4, plus the status of CAPA-07.
+- CAPA-06: closed. CAPA-08: closed after PR #45 (O4). CAPA-07: closed after PR #48.
+- To repeat on `m3-final`: section 4.
