@@ -12,7 +12,7 @@ reproduced.
 | Purpose | Evaluate |
 | Quality focus | Effectiveness at finding and correcting defects in the booking rules (FR-04, FR-05, FR-07, FR-08) |
 | Viewpoint | The QA team |
-| Context | The M2 build under assurance (`cc31ade`; code unchanged up to `d5e3cd5`) and the final M3 build (`develop` at `f94d17d`, 6 Dec 2026, after the code freeze) |
+| Context | The M2 build under assurance (`cc31ade`; code unchanged up to `d5e3cd5`) and the final M3 build (`develop` at `ca5a3ea`, 6 Dec 2026, after the CAPA-08 correction) |
 
 ## 2. Questions and metrics
 
@@ -20,7 +20,7 @@ reproduced.
 
 | Metric | Definition | M2 baseline | M3 final |
 |---|---|---|---|
-| M1.1 Defects per activity, by severity | Findings recorded by each activity on production code | Fagan inspection: 18 (6 Major, 12 Minor) on 301 lines of `app/bookings`; Pylint on `app`: 3 findings, all Low, all fixed (SA-01..03); CI: 1 Major test defect (CAPA-10, runs 30-40 red) | Moderator audit (`docs/m3/audit.md`): 1 corrective action not effective (CAPA-08, O4) and 1 new test-lint false positive (O3); Pylint on `app`: 0 findings (10.00); failure injection: 0 new defects (M1.3) |
+| M1.1 Defects per activity, by severity | Findings recorded by each activity on production code | Fagan inspection: 18 (6 Major, 12 Minor) on 301 lines of `app/bookings`; Pylint on `app`: 3 findings, all Low, all fixed (SA-01..03); CI: 1 Major test defect (CAPA-10, runs 30-40 red) | Moderator audit (`docs/m3/audit.md`): 1 corrective action not effective at first (CAPA-08, O4) and 1 new test-lint false positive (O3); Pylint on `app`: 0 findings (10.00); failure injection: 0 new defects (M1.3) |
 | M1.2 Inspection defect density | Defects / KLOC of inspected code | 59.8 per KLOC; 19.9 Major per KLOC | not repeated (no re-inspection in M3) |
 | M1.3 Defects found by failure injection | Defects revealed by the injected-failure tests | not run | notifications: 0 (both scenarios handled, `707a0bc`); bookings: 0 new (the locked-database test `7bb1691` reproduced INS-06, already found by the inspection, and passes after `60ef419`) |
 
@@ -37,7 +37,7 @@ reproduced.
 
 | Metric | Definition | M2 baseline | M3 final |
 |---|---|---|---|
-| M3.1 CAPA closure rate | Closed CAPA items / all CAPA items | 7 of 16 closed (CAPA-01..05, 09, 10) | 14 of 16 closed (CAPA-06 and CAPA-11..16 added); open: CAPA-07 (one line), CAPA-08 (three suppressions) |
+| M3.1 CAPA closure rate | Closed CAPA items / all CAPA items | 7 of 16 closed (CAPA-01..05, 09, 10) | 15 of 16 closed (CAPA-06, CAPA-08 and CAPA-11..16 added); open: CAPA-07 (one test line) |
 | M3.2 Time to fix inspection Majors | Days from the inspection (22 Nov 2026) to the merged fix of INS-01..06 | open | 13 days (all six fixed in PR #28, merged 5 Dec 2026) |
 | M3.3 Test-first fixes | Inspection fixes whose failing test was committed before the fix / all inspection fixes | n/a | 10 of 10 behaviour fixes (INS-01..07, 09, 10, 15); the other 8 items were test gaps (INS-11..14) or refactoring (INS-08, 16..18) |
 
@@ -56,7 +56,8 @@ INS-14 boundary tests on the real database, which the inspection asked for. So t
 effectiveness came from the inspection's findings, not from more coverage, and mutation results are
 a better measure of how well the booking rules are protected than coverage. Correction was complete
 for the inspection (18 of 18 closed in 13 days, every behaviour fix test-first) but weaker for the
-small static-analysis items: CAPA-07 and CAPA-08 were still open on the final build. Answer to the
+small static-analysis items: CAPA-08 closed only on the final build, and CAPA-07 is still open.
+Answer to the
 goal: the inspection was the most effective activity at finding defects in the booking rules, the
 test-first fixes made the corrections verifiable, and the moderator audit was needed to confirm
 that each correction was really made (CAPA-08, audit O4).
