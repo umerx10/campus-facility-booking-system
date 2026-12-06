@@ -5,7 +5,8 @@ INS-01..INS-18 found in `app/bookings/service.py` and `app/bookings/repository.p
 (CAPA-11..CAPA-16, owner Hussnain), and the open static-analysis CAPA items CAPA-06..CAPA-08. The
 CAPA log (`docs/m3/capa-log.md`) takes its closure status from this audit.
 
-Audit date: 6 Dec 2026, after the code freeze, on `develop` at `ec7f303` and again at `f94d17d`.
+Audit date: 6 Dec 2026, after the code freeze, on `develop` at `ec7f303`, again at `f94d17d`, and
+finally at `ca5a3ea` (after the CAPA-08 correction).
 
 ## 1. Verification method
 
@@ -76,8 +77,8 @@ explained in O1.
 | CAPA | Finding | Owner | Evidence | Status |
 |---|---|---|---|---|
 | CAPA-06 | Pylint false positives in test code (SA-04, SA-05) | Hussnain | `02e1549`, PR #31 (`75dd824`): `tests/pylintrc` disables SA-04 and SA-05 with a reason each; CI writes and uploads `pylint-tests.txt`. On `ec7f303`: tests rated 9.87, no SA-04/SA-05 messages. See O3 | Closed |
-| CAPA-07 | Five test lines over 100 characters (SA-10) | Danish, Bilal | Danish's four lines: `8b0193d`, PR #27 (`ec7f303`), no C0301 left in those files. Bilal's line `tests/integration/test_wiring.py:87` is still 101 characters on `ec7f303` | Open (Bilal's line) |
-| CAPA-08 | Three policy suppressions without a reason | Umer | `3e94cc4` removed one blank line only. Follow-up PR #36 (`afc6fd3`, `5a9950a`, merge `f94d17d`): a reason comment above `_DurationLimitPolicy`; the suppressions on `StudentPolicy`, `FacultyPolicy` and `AdminPolicy` still give no reason. See O4 | Open: 1 of 4 suppressions justified |
+| CAPA-07 | Five test lines over 100 characters (SA-10) | Danish, Bilal | Danish's four lines: `8b0193d`, PR #27 (`ec7f303`), no C0301 left in those files. Bilal's line `tests/integration/test_wiring.py:87` is still 101 characters on `ec7f303` and on `ca5a3ea` | Open (Bilal's line) |
+| CAPA-08 | Three policy suppressions without a reason | Umer | `3e94cc4` removed one blank line only. PR #36 (merge `f94d17d`): a reason above `_DurationLimitPolicy` only. PR #44 (`998c7d4`, merge `e5f0823`): a reason on the other three, but their docstrings deleted (Pylint `app` 9.97, 3 × C0115). PR #45 (`3d7928b`, merge `ca5a3ea`): docstrings restored. On `ca5a3ea` all four suppressions give a reason, Pylint `app` 10.00, 291 passed. See O4 | Closed |
 
 ### Observations
 
@@ -88,14 +89,16 @@ explained in O1.
 - **O4 (CAPA-08).** The title of `3e94cc4` says the reason was stated, but the diff does not add one.
   The follow-up PR #36 justified one suppression of four, removed the docstring of
   `_DurationLimitPolicy`, and replaced the subclass docstrings with ones that no longer state the
-  2 h and 4 h limits. Required action: add the reason to each of the three remaining inline
-  suppressions (for example
-  `# pylint: disable=too-few-public-methods  # Strategy: one method by design (CAPA-02)`).
+  2 h and 4 h limits. PR #44 added the three reasons but deleted the class docstrings, which the
+  contract requires on every public class; CI stayed green because it runs Pylint with
+  `--exit-zero`. PR #45 restored the docstrings, now stating the 2 h and 4 h limits, and the audit
+  re-run on `ca5a3ea` confirmed the correction.
 
 ## 4. Final-build checks
 
-Run on `develop` at `ec7f303`, local, Python venv of the project. Re-run on `f94d17d` (6 Dec, after
-PR #36): the same results, coverage 1135 of 1156 statements and 94 of 106 branches.
+Run on `develop` at `ec7f303`, local, Python venv of the project. Re-run on `f94d17d` (after PR #36)
+and on `ca5a3ea` (after PR #45): the same results, coverage 1135 of 1156 statements and 94 of 106
+branches.
 
 | Check | Result |
 |---|---|
@@ -115,6 +118,5 @@ PR #36): the same results, coverage 1135 of 1156 statements and 94 of 106 branch
   refactoring items (INS-08, 16..18) were checked by review with the suite unchanged. CAPA-11..16
   are therefore closed.
 - Time to fix: inspection 22 Nov 2026, Major fixes merged 5 Dec 2026 (PR #28): 13 days.
-- CAPA-06: closed. CAPA-07: open until Bilal's line is wrapped. CAPA-08: open, one of four
-  suppressions justified after PR #36 (O4).
-- To repeat on `m3-final`: section 4, plus the status of CAPA-07 and CAPA-08.
+- CAPA-06: closed. CAPA-08: closed after PR #45 (O4). CAPA-07: open until Bilal's line is wrapped.
+- To repeat on `m3-final`: section 4, plus the status of CAPA-07.
