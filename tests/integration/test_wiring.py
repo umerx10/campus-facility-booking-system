@@ -84,5 +84,6 @@ def test_confirmed_booking_produces_a_notification_for_the_user(
     # Leaving the block ran the lifespan shutdown, which waits for queued notifications.
 
     with session_factory_file() as session:
-        notes = list(session.scalars(select(Notification).where(Notification.user_id == STUDENT_ID)))
+        query = select(Notification).where(Notification.user_id == STUDENT_ID)
+        notes = list(session.scalars(query))
     assert [n.event_type for n in notes] == ["BOOKING_CONFIRMED"]
