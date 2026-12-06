@@ -49,21 +49,21 @@ class _DurationLimitPolicy:  # pylint: disable=too-few-public-methods
         _check_duration(start, end, self.limit, self.label)
 
 
-# Student Strategy inherits one validation method; R0903 is intentional.
 class StudentPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
+    """Enforce the student booking duration policy."""
 
     limit = timedelta(hours=2)
     label = "Students"
 
-# Faculty Strategy inherits one validation method; R0903 is intentional.
 class FacultyPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
+    """Enforce the faculty booking duration policy."""
 
     limit = timedelta(hours=4)
     label = "Faculty"
 
 
-# Admin Strategy exposes one validation method; R0903 is intentional.
 class AdminPolicy:  # pylint: disable=too-few-public-methods
+    """Allow administrator bookings without a duration cap."""
 
     def validate(
         self,
