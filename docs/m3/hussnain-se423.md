@@ -4,6 +4,11 @@ Module: `app/bookings/` (FR-03 booking half, FR-04, FR-05, FR-07, FR-09). Every 
 the commit or file it rests on. Numbers were produced locally with Python 3.11.7 on the commit
 named, and in CI (GitHub Actions, Python 3.12).
 
+Two builds are named: the *booking build* `0b6f7bf` (head of my last code branch before the merge,
+**285 tests**) and the *integrated build* `ec7f303` (`develop` on 5 Dec with every member's merged
+work, **291 tests**: the 285 plus Danish's 2 failure-injection tests and Umer's 4 approval-flow
+tests).
+
 ## 1. What I built or fixed in M3
 
 | Work | Ids | Tests (`test:`) | Code |
@@ -35,20 +40,23 @@ Each `test:` commit was run before its code commit and failed for the stated rea
   INS-15 cancel of an unknown status allowed). The other new tests pass at once and are labelled as
   verification tests in the commit message.
 - `21364f9`: 26 failed (no `reschedule`, `set_interval`, `user_role`, or route).
-- After each code commit: whole suite green, Pylint `app` 10.00/10. Final: 285 passed on `0b6f7bf`.
+- After each code commit: whole suite green, Pylint `app` 10.00/10. 285 passed on the booking build
+  `0b6f7bf`; 291 passed on the integrated build `ec7f303` after the merges.
 
 ## 3. Coverage of my package
 
-`python -m pytest --cov=app --cov-branch` on `0b6f7bf`:
+`python -m pytest --cov=app --cov-branch` on the integrated build `ec7f303` (291 passed). My
+package's rows are the same as on the booking build `0b6f7bf`; only the project total changed
+(1227 statements there).
 
 | File | Statements | Missed | Branches | Partial | Cover |
 |---|---|---|---|---|---|
 | `app/bookings/service.py` | 168 | 0 | 36 | 0 | 100% |
 | `app/bookings/repository.py` | 70 | 2 | 2 | 0 | 97% |
 | `app/bookings/router.py`, `schemas.py`, `models.py`, `publisher.py` | 114 | 0 | 4 | 0 | 100% |
-| Whole project | 1227 | 21 | 106 | 6 | 98% |
+| Whole project | 1234 | 21 | 106 | 6 | 98% |
 
-The final project figures are in Bilal's test execution report on the frozen build.
+The final project figures are in Bilal's test execution report on the tagged build.
 
 ## 4. Concurrency and injected failures I own
 
@@ -108,7 +116,9 @@ the request ended.
    code for one query.
 5. Known gap, not fixed in bookings: a lock that is already held at the first query of a request
    is met in the facility lookup (`app/facilities/lookup.py`), which does not convert database
-   errors, so that case still gives HTTP 500. To be raised with the facilities owner (Bilal).
+   errors, so that case still gives HTTP 500 instead of 503. Nothing is stored, so the data stays
+   consistent (checked on `ec7f303`). Raised with the facilities owner as issue #39, after the
+   code freeze.
 
 ## 7. Refactoring evidence (my smell for the refactoring criterion)
 
@@ -174,4 +184,8 @@ The INS-11 mutation tests now guard the single predicate for both uses.
 
 GitHub Actions runs (all `success`): push runs #85 (`dd3882c`), #86 (`3f2e0b1`), #87 (`0b6f7bf`),
 #88 (`02e1549`), #89 (docs); pull-request runs #90 (PR #28), #91 (PR #29), #92 (PR #30), #93
-(PR #31). Runs on `develop` after the merges are listed in the SE423 report.
+(PR #31).
+
+On `develop`, after Danish reviewed and merged the four pull requests on 5 Dec (merge commits, no
+conflicts): #102 (PR #28, `850b05d`), #103 (PR #29, `490bd88`), #104 (PR #30, `b3737a3`), #105
+(PR #31, `75dd824`), and #112 on the integrated build `ec7f303`. All successful.

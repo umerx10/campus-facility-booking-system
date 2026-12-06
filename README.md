@@ -39,8 +39,16 @@ Design patterns:
 Concurrency: every database transaction starts with `BEGIN IMMEDIATE` (`app/core/db.py`), so the
 overlap check and the write that confirms, approves or reschedules a booking run under SQLite's
 write lock. Notifications are written asynchronously on a small thread pool after the booking
-commits. A database that stays locked returns HTTP 503 (`DataStoreUnavailable`), never a half-saved
-booking.
+commits.
+
+When the database stays locked longer than the 5 s `busy_timeout`, no booking is half-saved in any
+case. The status code depends on where the lock is met:
+
+- **503** `DataStoreUnavailable`: the lock is met in a booking write (the first flush or the
+  COMMIT). The booking repository rolls back, logs the error and raises the domain error.
+- **500**: another writer already holds the lock when the request starts, so the first statement
+  of the request, a read in another module (for a booking request, the facility lookup), fails
+  before the booking repository is reached. This is a known limitation, tracked as issue #39.
 
 ## Setup
 
