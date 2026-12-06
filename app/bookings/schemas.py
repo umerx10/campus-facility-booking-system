@@ -12,10 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.core.enums import BookingStatus
 
 
-class BookingRequest(BaseModel):
-    """A request for a facility over [start_at, end_at)."""
+class BookingInterval(BaseModel):
+    """A new interval [start_at, end_at) for an existing booking (reschedule, FR-07)."""
 
-    facility_id: int = Field(ge=1)
     start_at: datetime
     end_at: datetime
 
@@ -26,6 +25,12 @@ class BookingRequest(BaseModel):
         if value.tzinfo is None:
             return value
         return value.astimezone(UTC).replace(tzinfo=None)
+
+
+class BookingRequest(BookingInterval):
+    """A request for a facility over [start_at, end_at)."""
+
+    facility_id: int = Field(ge=1)
 
 
 class BookingOut(BaseModel):
@@ -39,6 +44,21 @@ class BookingOut(BaseModel):
     start_at: datetime
     end_at: datetime
     status: BookingStatus
+
+
+class ScheduleSlotOut(BaseModel):
+    """One taken slot in a facility's schedule.
+
+    `id` and `user_id` are null unless the booking is the caller's own or the caller is an
+    administrator.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    start_at: datetime
+    end_at: datetime
+    id: int | None
+    user_id: int | None
 
 
 class BookingHistoryOut(BaseModel):

@@ -59,7 +59,7 @@ def test_admin_can_list_pending(booking_actions: Mock) -> None:
     result = service.list_pending(ADMIN)
 
     assert result is bookings
-    booking_actions.list_pending.assert_called_once_with()
+    booking_actions.list_pending.assert_called_once_with(ADMIN)
 
 
 @pytest.mark.parametrize("actor", [STUDENT, FACULTY])

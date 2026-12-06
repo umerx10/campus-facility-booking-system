@@ -51,3 +51,9 @@ class AuthenticationFailed(DomainError):
     """The caller could not be identified: missing, invalid or expired credentials."""
 
     status_code = 401
+
+
+class DataStoreUnavailable(DomainError):
+    """The database could not complete a write (for example it stayed locked); try again later."""
+
+    status_code = 503
