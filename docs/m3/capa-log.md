@@ -20,45 +20,39 @@ This register follows issues identified through local verification, code review,
 | CAPA-03 | Booking dependency blocked integration of approval API | Integrate `BookingService`, implement approvals endpoints, add API tests | Umer / Hussnain | **Implemented on M2 baseline** (Approval API `fb63bee`; 207-test local regression previously observed) | Confirm merged M2 PR, integration tests on final M3 build |
 | CAPA-04 | PR #12 initially targeted `main` instead of `develop` | Correct target and obtain review/CI before merge | Umer | **Corrected in M2** | Retain PR #12 merge and review link |
 | CAPA-05 | Missing final integrated coverage/concurrency evidence at the time of M2 drafting | Run final merged-build suite, coverage and concurrency checks; record actual results | Bilal / Hussnain | **Follow-up in progress**; M3 frozen-build evidence not yet available | Bilal's `docs/m3/test-execution-report.md`; CI run; approval-race test |
-| CAPA-06 | Static analysis SA-04/SA-05: fixture-name lint false positives and SQLAlchemy `sessionmaker` inference in tests | Configure test Pylint appropriately; add/report test lint in CI | Hussnain | **Open pending M3 PR evidence** | CI diff, test lint artifact, reviewer approval |
-| CAPA-07 | Static analysis SA-10: five overlong lines in test files | Wrap lines without changing behavior (Danish: `tests/conftest.py`, notifications; Bilal: integration test) | Danish / Bilal | **Open pending M3 PR evidence** | Both members' commits, Pylint test results, reviewer check |
-| CAPA-08 | Strategy classes lack explicit reason for `too-few-public-methods` suppression | Add explanatory comments; refactor duplicate duration validation | Umer | **Fix merged**: PR #26, commits `93e92e3` and `3e94cc4`; locally 207 passed and Pylint 10.00/10 before merge | Danish/final-audit confirmation for formal closure |
+| CAPA-06 | SA-04/SA-05: test Pylint findings | Configure lint rules and CI | Hussnain | **Closed**: PR #31 merged; independent audit verification | `docs/m3/audit.md` |
+| CAPA-07 | SA-10: long test-file lines | Wrap remaining line without changing behavior | Bilal | **Open**: `tests/integration/test_wiring.py:87` remains | Bilal fix, CI and reviewer verification required |
+| CAPA-08 | R0903 suppressions require a reason on all four Strategy classes | Preserve base docstring and add explanations for StudentPolicy, FacultyPolicy, AdminPolicy | Umer | **Correction in progress** on `fix/m3-final-scope-reconciliation`; prior PR #36 merged | Danish review and final CI required before closure |
 
 **Source note:** CAPA-01 to CAPA-08 reflect the M2 CAPA log and Hussnain's static-analysis report. Historical “open” statements in the M2 document are not automatically today's status; the evidence above distinguishes known merged changes from pending verification.
 
-## 3. CAPA-09 and CAPA-10 - reconcile with authoritative M2 report
+## 3. CAPA-09 and CAPA-10 carry-forward
 
-The accessible `docs/m2/capa-log.md` currently lists CAPA-01 to CAPA-08 but **does not define CAPA-09 or CAPA-10**. Do not invent defects for those IDs or silently renumber the inspection CAPAs. Before final submission, read `m2-se431-report.tex` (inspection findings and its CAPA table) and fill the authoritative entries here, or explicitly record the IDs as *not assigned* if that is confirmed by the original report.
-
-| CAPA ID | Original finding/severity | Owner | Action | Status | Evidence |
-|---|---|---|---|---|---|
-| CAPA-09 | **Pending source reconciliation** | Pending | Pending | Not confirmed | M2 SE431 report, CAPA table |
-| CAPA-10 | **Pending source reconciliation** | Pending | Pending | Not confirmed | M2 SE431 report, CAPA table |
+CAPA-09 and CAPA-10 are historical M2 items. Their definitions are not present in
+`docs/m2/capa-log.md`; preserve their identifiers and reconcile historical detail
+with the M2 SE431 inspection record rather than assigning invented descriptions.
+Danish's GQM baseline identifies CAPA-09 and CAPA-10 among the seven closed M2
+items; the inspection's CAPA-11..16 grouping is independently documented below.
 
 ## 4. Fagan inspection follow-up: CAPA-11 to CAPA-16
 
-The M3 team brief states the M2 inspection of `app/bookings/service.py` and `repository.py` (22 Nov, external inspector Zohaib, team Banana) recorded **18 findings: INS-01 to INS-18 (6 Major, 12 Minor)**. It assigns six Major CAPA entries CAPA-11 to CAPA-16 to Hussnain, with verification by Danish as moderator. **The exact CAPA-to-INS mapping must be copied from `m2-se431-report.tex`; do not assume sequential correspondence.**
+The 22 November 2026 inspection identified 18 findings (6 Major, 12 Minor).
+Danish's independent audit (`docs/m3/audit.md`) verifies **18/18 closed**,
+with test, fix, review, and merge evidence for each INS ID. The following is the
+exact grouping recorded in the audit, **not a one-to-one mapping**.
 
-| CAPA ID | Inspection finding(s) and original severity | Owner / verifier | Proposed evidence for disposition | Status |
-|---|---|---|---|---|
-| CAPA-11 | **Copy exact mapping from M2 inspection CAPA table** | Hussnain / Danish | Failing regression test, `fix:` commit, green test/CI, moderator reinspection | Open - verify exact mapping |
-| CAPA-12 | **Copy exact mapping from M2 inspection CAPA table** | Hussnain / Danish | Failing regression test, `fix:` commit, green test/CI, moderator reinspection | Open - verify exact mapping |
-| CAPA-13 | **Copy exact mapping from M2 inspection CAPA table** | Hussnain / Danish | Failing regression test, `fix:` commit, green test/CI, moderator reinspection | Open - verify exact mapping |
-| CAPA-14 | **Copy exact mapping from M2 inspection CAPA table** | Hussnain / Danish | Failing regression test, `fix:` commit, green test/CI, moderator reinspection | Open - verify exact mapping |
-| CAPA-15 | **Copy exact mapping from M2 inspection CAPA table** | Hussnain / Danish | Failing regression test, `fix:` commit, green test/CI, moderator reinspection | Open - verify exact mapping |
-| CAPA-16 | **Copy exact mapping from M2 inspection CAPA table** | Hussnain / Danish | Failing regression test, `fix:` commit, green test/CI, moderator reinspection | Open - verify exact mapping |
-
-### Inspection defect coverage checklist (not a substitute for the original mapping)
-
-| Findings | Required M3 tests or action | Owner | Evidence / status |
+| CAPA | INS findings | Disposition | Authoritative evidence |
 |---|---|---|---|
-| INS-01 to INS-06 (Major) | Past-slot approval, no SQL after COMMIT, publisher failure, service authorization, schedule privacy, DB-lock 503 | Hussnain; Danish verifies | Major-fix PR and reinspection **pending verification** |
-| INS-07 to INS-10 | Status/history update; reschedule self-exclusion; one clock read; timezone normalization | Hussnain | Minor-fix and FR-07 PRs **pending verification** |
-| INS-11 to INS-15 | Real-database overlap, approval race, service-level tests, midnight boundaries, transition allow-list | Hussnain | Regression tests / final CI **pending verification** |
-| INS-16 to INS-18 | Remove duplicate lookup/overlap logic, collaborator naming inconsistency and misleading docstring | Hussnain | Before-and-after refactor evidence **pending verification** |
+| CAPA-11 | INS-01 | Closed | Audit: past-slot approval regression, PR #28 |
+| CAPA-12 | INS-02, INS-03 | Closed | Audit: post-commit SQL and publisher-failure fixes, PR #28 |
+| CAPA-13 | INS-04, INS-05 | Closed | Audit: service authorization and schedule privacy, PR #28 |
+| CAPA-14 | INS-06 | Closed | Audit: rollback/domain error handling, PR #28 |
+| CAPA-15 | INS-11, INS-12, INS-13, INS-14 | Closed | Audit: real-database tests, mutation checks, approval race, PR #29/#35 |
+| CAPA-16 | INS-07, INS-08, INS-09, INS-10, INS-15, INS-16, INS-17, INS-18 | Closed | Audit: state/time/reschedule/refactor checks, PR #29/#30 |
 
-**Important:** Section 4 records the M3 team's known work packages, not verified closures. Import the exact inspection descriptions, severity and CAPA links from the private M2 report before issuing the final audit.
-
+See `docs/m3/audit.md` for the individual defect descriptions, test-first commits,
+fix commits, pre-fix failures, passing checks and moderator verification.
+This closure does not close unrelated static-analysis CAPA-07 or CAPA-08.
 ## 5. New findings discovered during M3
 
 Assign the next available CAPA ID only after reconciling the authoritative CAPA-09 to CAPA-16 sequence; never reuse an existing ID.
@@ -80,7 +74,7 @@ Assign the next available CAPA ID only after reconciling the authoritative CAPA-
 
 | Needed evidence | Responsible member | File/source | When |
 |---|---|---|---|
-| Exact CAPA-09 to CAPA-16 definitions; INS descriptions and severities | Umer / Danish | `.claude-local/m2-se431-report.tex`, inspection defect/CAPA table | Before final CAPA closure |
+| INS-to-CAPA mapping and closure evidence | Umer / Danish | `docs/m3/audit.md` | Verified for INS-01..18 |
 | Booking Major/Minor fix commits and green CI | Hussnain | M3 inspection-fix PRs, tests, Actions | After merge |
 | Test-lint and style fixes CAPA-06/07 | Hussnain, Danish, Bilal | PRs/CI and Pylint artifacts | After merge |
 | Independent inspection re-verification | Danish | `docs/m3/audit.md` | After all fixes |
@@ -91,7 +85,6 @@ Assign the next available CAPA ID only after reconciling the authoritative CAPA-
 
 - `docs/m2/capa-log.md` (M2 carry-forward record).
 - `docs/m2/hussnain-static-analysis.md` (SA-01 to SA-11, CAPA-06 to CAPA-08).
-- `.claude-local/m2-se431-report.tex` (authoritative Fagan inspection/CAPA mapping; **not committed**).
 - `docs/m3/rtm-v3.md`, `docs/m3/sqap.md`, `docs/m3/audit.md`, `docs/m3/test-execution-report.md`.
 - `app/approvals/policies.py`; PR #26; commits `93e92e3`, `3e94cc4` (CAPA-08).
 
@@ -109,13 +102,13 @@ Assign the next available CAPA ID only after reconciling the authoritative CAPA-
 | CAPA-03 | FR-08 Approval API implemented and integrated; 207 local tests passed in M2 | Implementation gap resolved |
 | CAPA-04 | PR #12 retargeted to `develop`; FR-06 changes subsequently integrated | Corrected |
 | CAPA-05 | M2 baseline tests available; final frozen-build coverage and CI evidence not yet recorded here | Pending final M3 evidence |
-| CAPA-06 | SA-04 and SA-05 in `docs/m2/hussnain-static-analysis.md` | Open pending Hussnain's test-lint and CI changes |
-| CAPA-07 | SA-10 in `docs/m2/hussnain-static-analysis.md` | Open pending Danish's and Bilal's test-line corrections |
-| CAPA-08 | Policy refactor `93e92e3`; suppression correction `3e94cc4`; PR #26 merged as `06cb35d`; 207 tests passed; Pylint 10.00/10 | Implemented and locally verified |
+| CAPA-06 | Test lint merged in PR #31 and independently audited | Closed |
+| CAPA-07 | Remaining `tests/integration/test_wiring.py:87` (Bilal) | Open |
+| CAPA-08 | Refactor PR #26, later PR #36, three remaining class explanations/docstrings addressed on corrective branch | Correction in progress; Danish verification required |
 
 ### Inspection follow-up
 
-INS-01 through INS-18 are tracked in the M3 team plan.
+INS-01 through INS-18 are recorded and independently verified in `docs/m3/audit.md`.
 The inspection recorded six Major and twelve Minor findings.
 
 Formal closure requires:
@@ -124,4 +117,4 @@ Formal closure requires:
 - Evidence that the fix was merged into `develop`.
 - Independent verification by Danish Ahmed where required.
 
-The exact INS-to-CAPA mapping and closure results must be reconciled against the original M2 Fagan inspection report and the final M3 audit. No unverified inspection item is marked closed by this update.
+The authoritative INS-to-CAPA mapping and 18/18 inspection closures are recorded in `docs/m3/audit.md`. Open CAPA items remain tracked separately.
