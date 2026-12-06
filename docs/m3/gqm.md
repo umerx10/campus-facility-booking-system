@@ -37,7 +37,7 @@ reproduced.
 
 | Metric | Definition | M2 baseline | M3 final |
 |---|---|---|---|
-| M3.1 CAPA closure rate | Closed CAPA items / all CAPA items | 7 of 16 closed (CAPA-01..05, 09, 10) | 15 of 16 closed (CAPA-06, CAPA-08 and CAPA-11..16 added); open: CAPA-07 (one test line) |
+| M3.1 CAPA closure rate | Closed CAPA items / all CAPA items | 7 of 16 closed (CAPA-01..05, 09, 10) | 16 of 16 closed (CAPA-06..08 and CAPA-11..16 added) |
 | M3.2 Time to fix inspection Majors | Days from the inspection (22 Nov 2026) to the merged fix of INS-01..06 | open | 13 days (all six fixed in PR #28, merged 5 Dec 2026) |
 | M3.3 Test-first fixes | Inspection fixes whose failing test was committed before the fix / all inspection fixes | n/a | 10 of 10 behaviour fixes (INS-01..07, 09, 10, 15); the other 8 items were test gaps (INS-11..14) or refactoring (INS-08, 16..18) |
 
@@ -56,8 +56,7 @@ INS-14 boundary tests on the real database, which the inspection asked for. So t
 effectiveness came from the inspection's findings, not from more coverage, and mutation results are
 a better measure of how well the booking rules are protected than coverage. Correction was complete
 for the inspection (18 of 18 closed in 13 days, every behaviour fix test-first) but weaker for the
-small static-analysis items: CAPA-08 closed only on the final build, and CAPA-07 is still open.
-Answer to the
+small static-analysis items: CAPA-07 and CAPA-08 closed only on the final build. Answer to the
 goal: the inspection was the most effective activity at finding defects in the booking rules, the
 test-first fixes made the corrections verifiable, and the moderator audit was needed to confirm
 that each correction was really made (CAPA-08, audit O4).
