@@ -151,13 +151,13 @@ Residual 2 Low.
 
 ### R7 Missing SQA artifacts near deadline (Open)
 
-The M3 documents are due on 6 Dec (team plan). Status on 6 Dec, at the time of writing:
+The M3 documents are due on 6 Dec. Status on 6 Dec, at the time of writing:
 
 | Document | Status |
 |---|---|
 | SQAP, RTM v3, CAPA log | merged (PR #34, 5 Dec) |
 | Risk register (this file), README, booking section | in review (PR #32) |
-| GQM, audit, usability pilot | written on branch `docs/danish-m3`, no pull request yet |
+| GQM, audit | written on branch `docs/danish-m3`, no pull request yet |
 | Test execution report | not pushed yet |
 
 Residual 3 Medium until all of them are merged.
