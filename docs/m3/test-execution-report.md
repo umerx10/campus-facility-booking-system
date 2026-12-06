@@ -10,6 +10,7 @@ requirements on the frozen M3 code. Every number below was copied from tool outp
 |---|---|
 | Application code | `develop` at `ca5a3ea` (merge of PR #45), full hash `ca5a3eaff524a9e56ecdb41b67a83b5230947651` |
 | Executed commit | `19e85d5` on `docs/bilal-m3` = `ca5a3ea` + three test-only commits (`bad905e` CAPA-07, `9233f1d` TC-02-08, `19e85d5` QR-02 workload). `app/` is byte-identical to `ca5a3ea` |
+| Later `develop` | `0054bc1` (PR #47) changes only `docs/m3/audit.md` and `docs/m3/gqm.md`; `app/` and `tests/` are unchanged from `ca5a3ea`, so these results apply to it |
 | Environment | Ubuntu 22.04.5 LTS (Linux 6.8) VM on the tester's laptop; Python 3.12.16 |
 | Key packages | fastapi 0.143.0, starlette 1.7.0, SQLAlchemy 2.1.4, pydantic 2.14.0, PyJWT 2.15.1, uvicorn 0.54.0, pytest 9.1.1, pytest-cov 7.1.0, pylint 4.1.4, radon 6.0.1 (all pinned in `requirements.txt`) |
 | CI | GitHub Actions job `test` (ubuntu-latest, Python 3.12) runs Pylint on `app` and `tests` and the suite with coverage on every push and pull request |
