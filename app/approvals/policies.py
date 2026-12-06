@@ -31,8 +31,8 @@ def _check_duration(
 
 
 
+# Single-method Strategy base; R0903 suppression is intentional.
 class _DurationLimitPolicy:  # pylint: disable=too-few-public-methods
-    """Shared duration validation for role-specific booking strategies."""
 
     limit: timedelta
     label: str
@@ -50,20 +50,20 @@ class _DurationLimitPolicy:  # pylint: disable=too-few-public-methods
 
 
 class StudentPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
-    """Strategy that limits student bookings to two hours."""
+    """Enforce the student booking duration policy."""
 
     limit = timedelta(hours=2)
     label = "Students"
 
 class FacultyPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
-    """Strategy that limits faculty bookings to four hours."""
+    """Enforce the faculty booking duration policy."""
 
     limit = timedelta(hours=4)
     label = "Faculty"
 
 
 class AdminPolicy:  # pylint: disable=too-few-public-methods
-    """Strategy allowing admins to book without a duration limit."""
+    """Allow administrator bookings without a duration cap."""
 
     def validate(
         self,
