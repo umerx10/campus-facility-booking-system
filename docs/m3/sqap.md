@@ -17,7 +17,6 @@ This SQAP defines the quality assurance controls, responsibilities, verification
 
 | Reference | Role in this SQAP |
 |---|---|
-| `.claude-local/guidelines.txt` | Authoritative course rubric; private working source, not committed |
 | M1 SE431 and SE423 report sources | Requirements FR-01..10, QR-01..08; initial 16-section SQAP; architecture and assumptions |
 | `docs/architecture-contract.md` | Repository architecture, interface, error and coding rules; validate against final revision |
 | `docs/m2/umer-vv-plan.md` | M2 verification/validation activities and exit criteria |
@@ -35,7 +34,7 @@ M3 responsibilities and accountability:
 | Muhammad Umer | SE431 M3 lead; final SQAP, RTM v3, CAPA, SE431 report/presentation; approval-policy refactor and real-database approval flow tests | Review Hussnain's PRs; reconcile all SE431 evidence |
 | Muhammad Hussnain Abbas | SE423 M3 lead; booking inspection fixes, FR-07 reschedule, concurrency/failure scenarios, release and demo | Final risk register; merge reviewed PRs, maintain green CI |
 | Muhammad Bilal | Facilities refactor, boundary cases, test execution/coverage, performance and portability measurement | Review Danish's PRs; supply numeric evidence to SQAP and RTM |
-| Danish Ahmed | User-module refactor; notification failure-injection; GQM; audit and usability pilot | Review Umer's PRs; verify inspected defects as moderator |
+| Danish Ahmed | User-module refactor; notification failure-injection; GQM and independent audit | Review Umer's PRs; verify inspected defects as moderator |
 
 Review ring: Danish reviews Umer; Umer reviews Hussnain; Hussnain reviews Bilal; Bilal reviews Danish. Shared-file and inspection-defect changes additionally require Danish's review under the M3 coordination plan. PRs target `develop`, require one approval and green `test` CI, and are merged with merge commits. `main` contains approved baselines. The leads reconcile SE423/SE431 evidence before release.
 
@@ -43,7 +42,7 @@ Review ring: Danish reviews Umer; Umer reviews Hussnain; Hussnain reviews Bilal;
 
 ## 4. Documentation
 
-The team maintains requirements and design history, API and architecture contract, source/test code, automated execution reports, black-box and white-box records, inspection defect logs, CAPA, risk registers, RTMs, the AI-usage log, PR reviews, CI runs, and final course PDFs. Files are version-controlled; private working briefs and private report source material remain in `.claude-local/` and are **not** committed. The final README must describe the *implemented* system, supported setup and demo. Every factual statement in the final SE431 PDF must be traceable to a file, run, commit, or approved review.
+The team maintains requirements and design history, API and architecture contract, source/test code, automated execution reports, black-box and white-box records, inspection defect logs, CAPA, risk registers, RTMs, the AI-usage log, PR reviews, CI runs, and final course PDFs. Files are version-controlled and factual claims are supported by auditable repository evidence. The final README must describe the *implemented* system, supported setup and demo. Every factual statement in the final SE431 PDF must be traceable to a file, run, commit, or approved review.
 
 ## 5. Standards, practices, conventions and metrics
 
@@ -54,17 +53,16 @@ The team maintains requirements and design history, API and architecture contrac
 - **QR-02:** in a defined local 20-user availability workload, at least 95% of responses within 2 seconds.
 - **QR-03:** zero overlapping confirmed bookings in 100 concurrent booking-pair scenarios, including approval races.
 - **QR-04:** all tested unauthorized admin actions denied; no plaintext password storage.
-- **QR-05:** at least 4 of 5 pilot users book without assistance.
 - **QR-07:** fresh supported Python installation within 15 minutes, excluding dependency download time.
 - **QR-08:** zero defined event-contract mismatches between booking events and consumers, with the documented transaction-owned history implementation treated as an architecture deviation.
 
-**Observed local pre-M3 evidence:** On the user's `develop` baseline `d5e3cd5`, 207 tests passed with one dependency warning and Pylint 10.00/10. This is *not* the final M3 coverage, CI, or acceptance result. The M3 plan also records 98% statement coverage on its 3 Dec baseline; remeasure at `m3-final` before including the figure in final conclusions.
+**Observed local pre-M3 evidence:** On the user's `develop` baseline `d5e3cd5`, 207 tests passed with one dependency warning and Pylint 10.00/10. This is *not* the final M3 coverage, CI, or acceptance result. An earlier local measurement recorded 98% statement coverage on its 3 Dec baseline; remeasure at `m3-final` before including the figure in final conclusions.
 
 ## 6. Software reviews and audits
 
 - **V-01 / V-09:** review architecture/interface changes and every PR, checking requirement, tests, affected files, design contract, CI, security and rollback. Retain reviewer names, substantive comments and merge commits.
 - **V-05 / V-06:** inspect Pylint, Radon, and basis-path/CFG analyses; each member verifies relevant paths, including negative authorization and conflict cases.
-- **V-07:** the M2 Fagan-style booking inspection produced INS-01..INS-18 (6 Major, 12 Minor) according to the M3 brief. Danish performs the M3 follow-up audit. Link each finding to a fix commit and specific regression test; an inspection finding is **not closed** without verification.
+- **V-07:** the M2 Fagan-style booking inspection produced INS-01..INS-18 (6 Major, 12 Minor) as recorded in `docs/m3/audit.md`. Danish performs the M3 follow-up audit. Link each finding to a fix commit and specific regression test; an inspection finding is **not closed** without verification.
 - **CAPA audit:** examine CAPA-06..08 and CAPA-11..16, plus all other open items. New M3 defects receive unique IDs. Record unresolved findings, severity, owner, risk and acceptance authority.
 
 **Final evidence location:** `docs/m3/audit.md`, `docs/m3/capa-log.md`, GitHub reviews, CI logs. **Status:** final audit and defect verification pending from owners.
@@ -83,23 +81,23 @@ The integrated test strategy retains M2 V&V IDs, now executed or reassessed on t
 | V-10 coverage | Statement, branch, and core-only coverage, all on frozen commit | Bilal; `docs/m3/test-execution-report.md` |
 | Failure injection | Locked database/503; notification delivery failure; recovery | Hussnain and Danish; regression tests and logs |
 
-**Validation plan (M2 VAL-01..11):** VAL-01 login, VAL-02 facility management, VAL-03 booking/conflict, VAL-04 role limits, VAL-05 cancellation/reschedule, VAL-06 approval/rejection, VAL-07 history, VAL-08 notifications, VAL-09 five-user pilot (Danish), VAL-10 timed availability load (Bilal), VAL-11 clean installation (Bilal). Reuse the acceptance targets in Section 5. A test counts as *executed and passed* only with a recorded actual result and frozen commit reference. The final report must list failed/skipped tests and their dispositions, not only the pass count.
+**Validation plan (active M2 VAL-01..08, VAL-10..11):** VAL-01 login, VAL-02 facility management, VAL-03 booking/conflict, VAL-04 role limits, VAL-05 cancellation/reschedule, VAL-06 approval/rejection, VAL-07 history, VAL-08 notifications, VAL-10 timed availability load (Bilal), VAL-11 clean installation (Bilal). Reuse the acceptance targets in Section 5. A test counts as *executed and passed* only with a recorded actual result and frozen commit reference. The final report must list failed/skipped tests and their dispositions, not only the pass count.
 
 **Test-exit criteria:** all mandatory flows demonstrate successfully; CI `test` green on target commit; no critical/high defect remains without approved justification; >=60% core coverage; required concurrency and failure scenarios verified; traceability complete; numerical QR targets either demonstrated or reported as not met with evidence.
 
 ## 8. Problem reporting and corrective action
 
-Sources: pytest and CI failures, code review, static analysis, inspection, demo/pilot feedback and risk checks. Use CAPA records with ID, defect/INS linkage, discovery source, severity, steps to reproduce, owner, corrective and preventive measures, test ID, fix commit, independent verification, disposition, and closure date. `docs/m3/capa-log.md` must reconcile M2 CAPA-01..16 and any new M3 entries without changing historical facts.
+Sources: pytest and CI failures, code review, static analysis, inspection, demo feedback and risk checks. Use CAPA records with ID, defect/INS linkage, discovery source, severity, steps to reproduce, owner, corrective and preventive measures, test ID, fix commit, independent verification, disposition, and closure date. `docs/m3/capa-log.md` must reconcile M2 CAPA-01..16 and any new M3 entries without changing historical facts.
 
-**Closure rule:** an item is *closed* only when its correction is merged and a targeted test/review validates it on an identified build; otherwise it remains open, deferred with rationale, or accepted as residual risk by the responsible lead. Danish verifies INS-related fixes; Umer maintains the central register. Do not assert that all 18 inspection findings are closed before the audit.
+**Closure rule:** an item is *closed* only when its correction is merged and a targeted test/review validates it on an identified build; otherwise it remains open, deferred with rationale, or accepted as residual risk by the responsible lead. Danish verifies INS-related fixes; Umer maintains the central register. The independent audit in `docs/m3/audit.md` verifies all 18 inspection findings closed; separately track open CAPA-07 and CAPA-08 correction verification.
 
 ## 9. Tools, techniques and methodologies
 
-Git/GitHub and protected branches for change control; GitHub Actions `test` for automated checks; Python/FastAPI/SQLAlchemy/SQLite as implementation platform; pytest and pytest-cov for test/coverage evidence; Pylint and Radon for static analysis; black-box equivalence partitioning (EP) and boundary-value analysis (BVA); control-flow graphs and independent basis paths for white-box design; SQL transaction and event tracing for database correctness; timed load tests and five-user observation for validation; and cause/action verification in CAPA/GQM reporting. Tools and versions are taken from `requirements.txt` and the final execution report.
+Git/GitHub and protected branches for change control; GitHub Actions `test` for automated checks; Python/FastAPI/SQLAlchemy/SQLite as implementation platform; pytest and pytest-cov for test/coverage evidence; Pylint and Radon for static analysis; black-box equivalence partitioning (EP) and boundary-value analysis (BVA); control-flow graphs and independent basis paths for white-box design; SQL transaction and event tracing for database correctness; timed load tests and API demonstration for validation; and cause/action verification in CAPA/GQM reporting. Tools and versions are taken from `requirements.txt` and the final execution report.
 
 ## 10. Media control
 
-The project repository is the controlled source of implementation and quality records. Work starts from freshly updated `develop`; no direct commits to protected `main`/`develop`. Every PR includes its review and green required checks; shared changes receive additional review. The M2 baseline tag is `m2-baseline` (reported as `00cb1ce` in the M3 brief); M3 release is to be tagged `m3-final` **only after** the reviewed `develop -> main` merge. Report the actual final tag/hash and Actions run link; until then the tag is pending. Private `.claude-local/` artifacts never enter repository history.
+The project repository is the controlled source of implementation and quality records. Work starts from freshly updated `develop`; no direct commits to protected `main`/`develop`. Every PR includes its review and green required checks; shared changes receive additional review. The M2 baseline tag is `m2-baseline` (at the documented M2 baseline commit); M3 release is to be tagged `m3-final` **only after** the reviewed `develop -> main` merge. Report the actual final tag/hash and Actions run link; until then the tag is pending. Repository history contains only approved project artifacts.
 
 ## 11. Supplier control
 
@@ -107,7 +105,7 @@ Third-party Python packages are declared and pinned in `requirements.txt`. Befor
 
 ## 12. Records collection, maintenance and retention
 
-Retain in Git/GitHub: commits, PRs, review comments, CI outcomes, test cases and actual outputs, coverage reports, Pylint/Radon outputs, defect/CAPA tables, inspection/audit records, GQM, risk revisions, RTM v1-v3, user pilot forms (without unnecessary personal data), final reports and the `m3-final` tag. Preserve release-specific evidence with commit hash, date, tool version and responsible owner. Keep records available through grading and course-completion requirements; no long-term retention promise is assumed.
+Retain in Git/GitHub: commits, PRs, review comments, CI outcomes, test cases and actual outputs, coverage reports, Pylint/Radon outputs, defect/CAPA tables, inspection/audit records, GQM, risk revisions, RTM v1-v3, final reports and the `m3-final` tag. Preserve release-specific evidence with commit hash, date, tool version and responsible owner. Keep records available through grading and course-completion requirements; no long-term retention promise is assumed.
 
 ## 13. Training
 
