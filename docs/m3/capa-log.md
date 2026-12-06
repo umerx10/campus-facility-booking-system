@@ -1,9 +1,9 @@
 # CFBS Milestone 3 - Corrective and Preventive Action (CAPA) Log
 
 **Prepared by:** Muhammad Umer, SE431 M3 lead  
-**Status:** Working draft for final audit; evidence will be reconciled on the frozen M3 build
+**Status:** Final audited CAPA disposition -- 16/16 closed (6 December 2026)
 **Previous baselines:** M1 risk/RTM, `docs/m2/capa-log.md`, Fagan inspection recorded in `m2-se431-report.tex`
-**Final release:** `m3-final` - **not yet verified in this draft**
+**Final release:** `m3-final` -> `d4a2c96` (verified release tag)
 
 ## 1. Scope and control rules
 
@@ -19,10 +19,10 @@ This register follows issues identified through local verification, code review,
 | CAPA-02 | Pylint SA-03: unused arguments and single-method policy warnings | Use interface-consistent parameters and justified Strategy suppressions | Umer | **Fixed in M2** (`252f1d9`, reported Pylint 10.00/10) | Final build regression and reviewer confirmation |
 | CAPA-03 | Booking dependency blocked integration of approval API | Integrate `BookingService`, implement approvals endpoints, add API tests | Umer / Hussnain | **Implemented on M2 baseline** (Approval API `fb63bee`; 207-test local regression previously observed) | Confirm merged M2 PR, integration tests on final M3 build |
 | CAPA-04 | PR #12 initially targeted `main` instead of `develop` | Correct target and obtain review/CI before merge | Umer | **Corrected in M2** | Retain PR #12 merge and review link |
-| CAPA-05 | Missing final integrated coverage/concurrency evidence at the time of M2 drafting | Run final merged-build suite, coverage and concurrency checks; record actual results | Bilal / Hussnain | **Follow-up in progress**; M3 frozen-build evidence not yet available | Bilal's `docs/m3/test-execution-report.md`; CI run; approval-race test |
+| CAPA-05 | Missing final integrated coverage/concurrency evidence at the time of M2 drafting | Run final merged-build suite, coverage and concurrency checks; record actual results | Bilal / Hussnain | **Closed (M2 baseline `cc31ade`)**; final M3 coverage and concurrency evidence recorded after PR #48 | M2 SE431 report; `docs/m3/test-execution-report.md`; release CI |
 | CAPA-06 | SA-04/SA-05: test Pylint findings | Configure lint rules and CI | Hussnain | **Closed**: PR #31 merged; independent audit verification | `docs/m3/audit.md` |
-| CAPA-07 | SA-10: long test-file lines | Wrap remaining line without changing behavior | Bilal | **Open**: `tests/integration/test_wiring.py:87` remains | Bilal fix, CI and reviewer verification required |
-| CAPA-08 | R0903 suppressions require a reason on all four Strategy classes | Preserve base docstring and add explanations for StudentPolicy, FacultyPolicy, AdminPolicy | Umer | **Correction in progress** on `fix/m3-final-scope-reconciliation`; prior PR #36 merged | Danish review and final CI required before closure |
+| CAPA-07 | SA-10: long test-file lines | Wrap remaining line without changing behavior | Bilal | **Closed**: line wrapped in `bad905e`, PR #48; zero C0301 violations, test Pylint 9.88 | Bilal execution report and Danish audit, PR #51 |
+| CAPA-08 | R0903 suppressions require a reason on all four Strategy classes | Preserve base docstring and add explanations for StudentPolicy, FacultyPolicy, AdminPolicy | Umer | **Closed**: reasons in PR #44; public class docstrings restored in PR #45 (`3d7928b`), Pylint app 10.00 | Danish audit, PR #47; release PR #49 |
 
 **Source note:** CAPA-01 to CAPA-08 reflect the M2 CAPA log and Hussnain's static-analysis report. Historical “open” statements in the M2 document are not automatically today's status; the evidence above distinguishes known merged changes from pending verification.
 
@@ -52,14 +52,14 @@ exact grouping recorded in the audit, **not a one-to-one mapping**.
 
 See `docs/m3/audit.md` for the individual defect descriptions, test-first commits,
 fix commits, pre-fix failures, passing checks and moderator verification.
-This closure does not close unrelated static-analysis CAPA-07 or CAPA-08.
+CAPA-07 and CAPA-08 were independently verified closed after PRs #48 and #45, respectively; see the final audit and GQM.
 ## 5. New findings discovered during M3
 
 Assign the next available CAPA ID only after reconciling the authoritative CAPA-09 to CAPA-16 sequence; never reuse an existing ID.
 
 | New ID | Source / test and date | Reproduction, expected versus actual | Severity | Owner | Fix commit | Verification and reviewer | Status |
 |---|---|---|---|---|---|---|---|
-| Pending | Bilal's final execution report or new review finding | Record if a genuine defect is found; otherwise state **No new findings observed** with run link | Pending | Pending | Pending | Pending | Not yet evaluated |
+| None identified | Final M3 release check | No new M3 findings beyond documented Issue #39 limitation | N/A | Team | N/A | Bilal test report and independent audit | No new CAPA opened |
 
 ## 6. Formal closure and final audit process
 
@@ -88,10 +88,10 @@ Assign the next available CAPA ID only after reconciling the authoritative CAPA-
 - `docs/m3/rtm-v3.md`, `docs/m3/sqap.md`, `docs/m3/audit.md`, `docs/m3/test-execution-report.md`.
 - `app/approvals/policies.py`; PR #26; commits `93e92e3`, `3e94cc4` (CAPA-08).
 
-**Before final submission:** Replace every “pending” field with a verified outcome or a justified open disposition. Preserve the original inspection's CAPA numbering; do not claim a defect is closed merely because 207 tests passed on an earlier baseline.
 
 
-## Evidence Reconciliation - 5 December 2026
+
+## Evidence Reconciliation - Final release (6 December 2026)
 
 ### Verified M2 and M3 corrective actions
 
@@ -101,14 +101,14 @@ Assign the next available CAPA ID only after reconciling the authoritative CAPA-
 | CAPA-02 | FR-06 Pylint corrections in `252f1d9`; Pylint 10.00/10 | Closed |
 | CAPA-03 | FR-08 Approval API implemented and integrated; 207 local tests passed in M2 | Implementation gap resolved |
 | CAPA-04 | PR #12 retargeted to `develop`; FR-06 changes subsequently integrated | Corrected |
-| CAPA-05 | M2 baseline tests available; final frozen-build coverage and CI evidence not yet recorded here | Pending final M3 evidence |
+| CAPA-05 | M2 closure at `cc31ade`; M3 tests/coverage/concurrency independently documented | Closed |
 | CAPA-06 | Test lint merged in PR #31 and independently audited | Closed |
-| CAPA-07 | Remaining `tests/integration/test_wiring.py:87` (Bilal) | Open |
-| CAPA-08 | Refactor PR #26, later PR #36, three remaining class explanations/docstrings addressed on corrective branch | Correction in progress; Danish verification required |
+| CAPA-07 | `bad905e` / PR #48; verified zero C0301 findings; audit PR #51 | Closed |
+| CAPA-08 | PR #44 reasons; PR #45 docstrings; Pylint 10.00; independently audited | Closed |
 
 ### Inspection follow-up
 
-INS-01 through INS-18 are recorded and independently verified in `docs/m3/audit.md`.
+INS-01 through INS-18 are recorded and independently verified closed in `docs/m3/audit.md`.
 The inspection recorded six Major and twelve Minor findings.
 
 Formal closure requires:
@@ -117,4 +117,4 @@ Formal closure requires:
 - Evidence that the fix was merged into `develop`.
 - Independent verification by Danish Ahmed where required.
 
-The authoritative INS-to-CAPA mapping and 18/18 inspection closures are recorded in `docs/m3/audit.md`. Open CAPA items remain tracked separately.
+The authoritative INS-to-CAPA mapping and 18/18 inspection closures are recorded in `docs/m3/audit.md`. Final independent GQM reports 16/16 CAPAs closed.
