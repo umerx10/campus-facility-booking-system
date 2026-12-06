@@ -49,21 +49,18 @@ class _DurationLimitPolicy:  # pylint: disable=too-few-public-methods
         _check_duration(start, end, self.limit, self.label)
 
 
-class StudentPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
-    """Enforce the student booking duration limit."""
+class StudentPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods  # One-method Strategy required by BookingPolicy (CAPA-08)
 
     limit = timedelta(hours=2)
     label = "Students"
 
-class FacultyPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods
-    """Enforce the faculty booking duration limit."""
+class FacultyPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods  # One-method Strategy required by BookingPolicy (CAPA-08)
 
     limit = timedelta(hours=4)
     label = "Faculty"
 
 
-class AdminPolicy:  # pylint: disable=too-few-public-methods
-    """Allow administrator bookings without a duration restriction."""
+class AdminPolicy:  # pylint: disable=too-few-public-methods  # One-method Strategy required by BookingPolicy (CAPA-08)
 
     def validate(
         self,
