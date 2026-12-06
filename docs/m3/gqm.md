@@ -56,11 +56,10 @@ INS-14 boundary tests on the real database, which the inspection asked for. So t
 effectiveness came from the inspection's findings, not from more coverage, and mutation results are
 a better measure of how well the booking rules are protected than coverage. Correction was complete
 for the inspection (18 of 18 closed in 13 days, every behaviour fix test-first) but weaker for the
-small static-analysis items: CAPA-07 and CAPA-08 stayed open, and for CAPA-08 the audit found a
-commit whose message claimed a change its diff did not make. Answer to the goal: the inspection was
-the most effective activity at finding defects in the booking rules, the test-first fixes made the
-corrections verifiable, and the moderator audit was needed to catch a correction that only looked
-done.
+small static-analysis items: CAPA-07 and CAPA-08 were still open on the final build. Answer to the
+goal: the inspection was the most effective activity at finding defects in the booking rules, the
+test-first fixes made the corrections verifiable, and the moderator audit was needed to confirm
+that each correction was really made (CAPA-08, audit O4).
 
 ## 4. Data collection
 

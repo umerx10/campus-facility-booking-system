@@ -62,7 +62,4 @@ prints the demo accounts; `seed_demo_users` itself is tested in `tests/users/tes
 
 ## 6. Deviations
 
-- The QR-05 usability pilot was withdrawn by the team in M3 as out of scope: the system is
-  delivered as an API service with no end-user interface (see RTM v3).
-- My SE431 work in M3 (GQM and the moderator audit of INS-01..18) is in `docs/m3/gqm.md` and
-  `docs/m3/audit.md`.
+None in my modules: User and Access and Notifications follow the M1 design and the M2 contract.

@@ -5,8 +5,7 @@ INS-01..INS-18 found in `app/bookings/service.py` and `app/bookings/repository.p
 (CAPA-11..CAPA-16, owner Hussnain), and the open static-analysis CAPA items CAPA-06..CAPA-08. The
 CAPA log (`docs/m3/capa-log.md`) takes its closure status from this audit.
 
-Audit date: 6 Dec 2026, on `develop` at `ec7f303` (before the code freeze). The checks in section 5
-are repeated on the `m3-final` tag.
+Audit date: 6 Dec 2026, after the code freeze, on `develop` at `ec7f303` and again at `f94d17d`.
 
 ## 1. Verification method
 
