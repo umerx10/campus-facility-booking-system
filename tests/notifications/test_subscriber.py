@@ -1,4 +1,7 @@
-"""Tests for NotificationSubscriber: Observer registration, storage, failure isolation, asynchrony."""
+"""Tests for NotificationSubscriber.
+
+Covers Observer registration, storage, failure isolation and asynchrony.
+"""
 
 import logging
 import threading
@@ -50,7 +53,10 @@ class ImmediateExecutor:
 
 def _event(event_cls: type[BookingEvent] = BookingConfirmed, user_id: int = 7) -> BookingEvent:
     return event_cls(
-        booking_id=42, user_id=user_id, facility_id=3, occurred_at=datetime(2026, 11, 18, tzinfo=UTC)
+        booking_id=42,
+        user_id=user_id,
+        facility_id=3,
+        occurred_at=datetime(2026, 11, 18, tzinfo=UTC),
     )
 
 

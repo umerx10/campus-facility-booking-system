@@ -14,7 +14,13 @@ from sqlalchemy.orm import Session
 from app.approvals.policies import policy_for
 from app.bookings.publisher import booking_events
 from app.bookings.repository import BookingRepository
-from app.bookings.schemas import BookingHistoryOut, BookingOut, BookingRequest
+from app.bookings.schemas import (
+    BookingHistoryOut,
+    BookingInterval,
+    BookingOut,
+    BookingRequest,
+    ScheduleSlotOut,
+)
 from app.bookings.service import BookingService
 from app.core.db import get_session
 from app.core.deps import CurrentUser, get_current_user
@@ -56,14 +62,18 @@ def my_bookings(user: UserDep, service: ServiceDep) -> list[BookingOut]:
     return [BookingOut.model_validate(b) for b in service.list_for_user(user.id)]
 
 
-@router.get("/schedule", dependencies=[Depends(get_current_user)])
+@router.get("/schedule")
 def schedule(
     facility_id: int,
     day: Annotated[date, Query(alias="date")],
+    user: UserDep,
     service: ServiceDep,
-) -> list[BookingOut]:
-    """Return the facility's CONFIRMED bookings on one day (FR-03, booking half)."""
-    return [BookingOut.model_validate(b) for b in service.schedule(facility_id, day)]
+) -> list[ScheduleSlotOut]:
+    """Return the facility's taken slots on one day (FR-03, booking half).
+
+    The caller sees the booking id and owner only for their own bookings (administrators: all).
+    """
+    return [ScheduleSlotOut.model_validate(s) for s in service.schedule(facility_id, day, user)]
 
 
 @router.get("/{booking_id}/history")
@@ -78,3 +88,12 @@ def booking_history(
 def cancel_booking(booking_id: int, user: UserDep, service: ServiceDep) -> BookingOut:
     """Cancel one of the caller's bookings (an administrator may cancel any)."""
     return BookingOut.model_validate(service.cancel(booking_id, user))
+
+
+@router.post("/{booking_id}/reschedule")
+def reschedule_booking(
+    booking_id: int, body: BookingInterval, user: UserDep, service: ServiceDep
+) -> BookingOut:
+    """Move one of the caller's open bookings to a new slot (an administrator may move any)."""
+    booking = service.reschedule(booking_id, user, body.start_at, body.end_at)
+    return BookingOut.model_validate(booking)

@@ -1,0 +1,200 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[a4paper,margin=0.87in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{array,tabularx,longtable,booktabs}
+\usepackage[table]{xcolor}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{setspace,float,enumitem,fancyhdr,pdflscape,xurl,needspace}
+\setstretch{1.12}
+\emergencystretch=3em
+\sloppy
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist[itemize]{noitemsep,topsep=3pt,leftmargin=*}
+\definecolor{sectionblue}{RGB}{0,102,204}
+\definecolor{lightblue}{RGB}{231,242,253}
+\titleformat{\section}{\color{sectionblue}\Large\bfseries}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\color{sectionblue}\large\bfseries}{\thesubsection}{0.75em}{}
+\hypersetup{colorlinks=true,linkcolor=sectionblue,urlcolor=sectionblue}
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Campus Facility Booking System}
+\fancyhead[R]{\small Milestone 3 -- SE431}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcommand{\code}[1]{\textsf{#1}}
+\newcommand{\pending}{\textbf{Pending final evidence}}
+\newcommand{\submissiondate}{7 December 2026}
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{0.45cm}
+\IfFileExists{giki-logo.png}{\includegraphics[width=0.25\textwidth]{giki-logo.png}}{\textbf{\Large GIKI}}\\[1.0cm]
+{\color{sectionblue}\textbf{\LARGE Campus Facility Booking System}}\\[0.65cm]
+{\large\textbf{Joint Semester Project -- Milestone 3}}\\[0.35cm]
+{\large\textbf{SE431: Software Quality Assurance}}\\[0.35cm]
+{\large Fall 2026}\\[0.9cm]
+{\large\textbf{Instructor:} Dr. Mian Muaz Razaq}\\[0.8cm]
+{\large\textbf{Submitted By:}}\\[0.3cm]
+\begin{tabular}{@{}ll@{}}
+Danish Ahmed & 2023172 \\
+Muhammad Bilal & 2023392 \\
+Muhammad Hussnain Abbas & 2023440 \\
+Muhammad Umer & 2023539 \\
+\end{tabular}\\[0.65cm]
+{\normalsize\textbf{SE431 Milestone 3 Lead / Integrator:} Muhammad Umer (2023539)}\\[0.8cm]
+Faculty of Computer Science and Engineering\\
+GIK Institute of Engineering Sciences and Technology\\[0.5cm]
+\textbf{Submission date: \submissiondate}\\[0.5cm]
+\fcolorbox{sectionblue}{lightblue}{\parbox{0.81\textwidth}{\centering\textbf{M3 evidence reconciliation -- 6 December 2026}\\Pre-release measurements are labeled; final release claims remain pending.}}
+\end{titlepage}
+\tableofcontents
+\newpage
+
+\section{Executive Summary and Evidence Boundary}
+The Campus Facility Booking System (CFBS) supports authentication, facilities, availability, booking requests, policy enforcement, cancellation and rescheduling, administrative approval, history, and notifications (FR-01--FR-10). This SE431 Milestone 3 report extends the Milestone 1 proposed quality baseline and Milestone 2 inspections and verification plans with actual M3 execution evidence where available. Its key risks are overlapping confirmed bookings, unauthorized access, inconsistent state/history and failed notification delivery.
+
+\textbf{Reproducible local evidence supplied by the team:} at the updated \code{develop} baseline \code{bc7646f}, 287 pytest cases passed, with one Starlette deprecation warning; \code{python -m pylint app} scored 10.00/10. Umer then added four real-database approval-flow tests on branch \code{test/approvals-real-flow}: the full branch suite returned \textbf{291 passed, one warning, 17.01 seconds}; application Pylint scored \textbf{10.00/10}; the new test file scored \textbf{10.00/10}. These are \emph{local branch results}, not frozen-release or CI measurements.
+
+\textbf{Updated integrated-build evidence:} U2 PR \#35 was merged into \code{develop} (\code{b16e6d9}). The integrated build was subsequently checked with 291 passing tests and application Pylint 10.00/10. Danish's coverage measurements on \code{develop} report \textbf{1,135/1,156 statements (98.2\%)} and \textbf{94/106 branches (88.7\%)}; 21 statements and 12 branches were not covered. The coverage table's BrPart value of 6 indicates partially covered branches, not six missed branches. The independent audit verifies 18/18 inspection findings closed. After policy docstrings were restored in PR \#45 (merged as \code{ca5a3ea}), Danish independently verified CAPA-08 as closed. The updated audit and GQM were integrated into \code{develop} at \code{0054bc1}: \textbf{15 of 16 CAPA items closed (93.75\%)}; only CAPA-07 remains open (Bilal). The final tagged-release evidence, where not provided, remains pending.
+
+\section{Project Scope, Assumptions and SQA Objectives}
+The CFBS prototype uses half-open booking intervals $[start,end)$; adjacent bookings are not overlaps. Pending requests do not reserve slots; an approval must recheck conflicts. Student bookings are capped at two hours and faculty bookings at four hours; administrators have no duration cap. These are project-specific assumptions, \textbf{not official GIKI facility rules}.
+
+SQA objectives are to verify FR-01--FR-10, measure the active quality requirements (QR-01--QR-04 and QR-06--QR-08), maintain traceability from requirements to actual test runs and defects, and record independent review and corrective action. The detailed project-specific sixteen-section IEEE 730 plan is maintained separately in \code{docs/m3/sqap.md} and is incorporated here by reference.
+
+\section{ISO/IEC 25010 Quality Requirements and Final Evaluation}
+The active M1 quality targets remain the evaluation baseline following the approved change request. Status entries distinguish local regression results from actual acceptance measurements.
+\small
+\begin{longtable}{@{}p{1.15cm}p{5.3cm}p{6.3cm}@{}}
+\rowcolor{lightblue}\textbf{ID} & \textbf{Acceptance target} & \textbf{M3 evidence/disposition}\\\endfirsthead
+\rowcolor{lightblue}\textbf{ID} & \textbf{Acceptance target} & \textbf{M3 evidence/disposition}\\\endhead
+QR-01 & FR-01--FR-10 rules hold for valid/invalid requests & Local regression 291 passed on U2 branch; final FR-by-FR execution and frozen CI \pending.\\
+QR-02 & $\geq95\%$ of availability calls within 2s under 20 simulated users & \pending: load method, samples, timings, environment and commit.\\
+QR-03 & Zero confirmed overlaps across 100 competing booking pairs, including approval races & Concurrency tests added on \code{develop}; \pending: 100-pair measurement, zero-overlap SQL assertion, reruns.\\
+QR-04 & All tested unauthorized admin actions denied; passwords not plaintext & U2 student approval returned 403; \pending: full role-permission matrix and storage review.\\
+QR-06 & Core business-logic coverage $\geq60\%$; booking/policy complexity $\leq10$ & On integrated \code{develop}: 1,135/1,156 statements (98.2\%); 94/106 branches (88.7\%). Final tagged-build coverage and Radon \pending.\\
+QR-07 & Fresh supported environment setup in $\leq15$ minutes, downloads excluded & \pending: clean-environment checklist and elapsed times.\\
+QR-08 & Zero booking-event contract mismatches in defined integration tests & Notification failure-injection PR \#33 merged; \pending: final event-contract results and CI.\\
+\end{longtable}
+\normalsize
+\textbf{Interpretation:} A passing overall unit suite does not by itself establish QR-02, QR-03, QR-06 or QR-07. Report their measured denominators and conditions explicitly.
+
+\section{Requirements Traceability Matrix (RTM v3)}
+The complete detailed RTM, including requirement owners, actual test paths, planned/evidenced cases and defect cross-references, is \code{docs/m3/rtm-v3.md}. The summary below preserves all ten functional requirements and their test-case IDs.
+\small
+\begin{longtable}{@{}p{1.1cm}p{6.5cm}p{5.2cm}@{}}
+\rowcolor{lightblue}\textbf{ID} & \textbf{Requirement} & \textbf{Verification class / current status}\\\endfirsthead
+\rowcolor{lightblue}\textbf{ID} & \textbf{Requirement} & \textbf{Verification class / current status}\\\endhead
+FR-01 & Authenticate and authorize roles & TC-01; final test execution \pending\\
+FR-02 & Manage facilities & TC-02; final test execution \pending\\
+FR-03 & View slot availability & TC-03; final timed run \pending\\
+FR-04 & Submit booking request & TC-04; local regression available; final baseline \pending\\
+FR-05 & Reject overlapping and blocked slots & TC-05; conflict and concurrency tests; final baseline \pending\\
+FR-06 & Apply role-based duration limits & TC-06; policy refactor PR \#26 merged\\
+FR-07 & Cancel and reschedule with authorization & TC-07; reschedule PR \#30 merged; final verification \pending\\
+FR-08 & Admin approve/reject restricted requests & TC-08; 4 real-database tests passed; PR \#35 merged at \code{b16e6d9}.\\
+FR-09 & Persist/view booking history and status & TC-09; U2 confirms approval history locally\\
+FR-10 & Deliver in-app event-driven notifications & TC-10; U2 confirms stored notification locally; final verification \pending\\
+\end{longtable}
+\normalsize
+\textbf{Design clarification:} booking history is transactionally persisted with state changes; events drive notifications. Do not describe history as a separate subscriber unless implementation evidence establishes one.
+
+\section{IEEE 730 SQAP Implementation and Responsibilities}
+The final SQAP follows the \textbf{sixteen-section IEEE Std 730-2002 outline} established in M1: (1) Purpose, (2) Reference documents, (3) Management, (4) Documentation, (5) Standards/practices/conventions/metrics, (6) Software reviews and audits, (7) Testing, (8) Problem reporting and corrective action, (9) Tools/techniques/methodologies, (10) Media control, (11) Supplier control, (12) Records collection/maintenance/retention, (13) Training, (14) Risk management, (15) Glossary and (16) SQAP change procedure/history. The complete narrative, controls and change log are in \code{docs/m3/sqap.md}; this is an academic adaptation, not a certification claim.
+
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}X@{}}
+\rowcolor{lightblue}\textbf{Member} & \textbf{Primary M3 SQA evidence responsibility}\\
+Muhammad Umer & SQAP, RTM v3, CAPA register, approval integration evidence, final SE431 report integration.\\
+Muhammad Bilal & Final executed test cases, coverage and timed/fresh-install validation evidence.\\
+Muhammad Hussnain Abbas & Booking/inspection defect remediation, concurrency evidence and final risk register.\\
+Danish Ahmed & GQM report, independent audit and defect verification.\\
+\end{tabularx}
+
+\section{Verification, Validation and Test Execution}
+\subsection{Executed Local Test Evidence}
+\begin{tabularx}{\textwidth}{@{}p{4.5cm}X@{}}
+\rowcolor{lightblue}\textbf{Execution} & \textbf{Observed result}\\
+\code{develop} baseline, \code{bc7646f} & \code{python -m pytest -q}: 287 passed, 1 warning (18.60s); \code{python -m pylint app}: 10.00/10.\\
+U2 approval integration file & \code{python -m pytest tests/approvals/test\_approval\_flow.py -v}: 4 passed; approval persistence/history/notification, past-slot 422, conflict 409, unauthorized 403.\\
+U2 branch regression & \code{python -m pytest -q}: 291 passed, 1 warning (17.01s); \code{python -m pylint app}: 10.00/10.\\
+U2 file-specific lint & \code{python -m pylint tests/approvals/test\_approval\_flow.py --rcfile=tests/pylintrc}: 10.00/10 after a justified single-method test-helper suppression.\\
+\end{tabularx}
+
+\subsection{Integrated-Build Coverage Measurement}
+Danish's coverage results for the integrated \code{develop} build, collected with
+\code{python -m pytest --cov=app --cov-branch --cov-report=term}, are
+\textbf{1,156 statements, 21 missed, 1,135 covered (98.2\% statement coverage)};
+and \textbf{106 branches, 12 missed, 94 covered (88.7\% branch coverage)}.
+The report's \code{BrPart = 6} denotes partially covered branches and must not
+be confused with the number of missed branches. The same integrated regression
+baseline recorded 291 passing tests and application Pylint 10.00/10. This
+exceeds the QR-06 minimum coverage threshold, but the recorded measurements
+should be repeated or linked explicitly to the final tagged release. A separate
+Radon complexity measurement remains necessary to verify the complexity target.
+
+\subsection{Final Execution Report -- Pending Evidence}
+\pending. Integrate \code{docs/m3/test-execution-report.md} when available: actual release SHA, OS/Python/dependency versions, commands, tests collected/passed/failed/skipped, coverage percentage and denominator, branch coverage, failures, CI run URL and responsible verifier. All final FR/QR claims must reference the same release SHA. The dependency warning observed locally reads: \emph{StarletteDeprecationWarning: using httpx with starlette.testclient is deprecated}; it did not fail the local runs.
+
+\subsection{Validation, Performance and Reliability}
+\pending: 20-user availability latency with 95\% meeting 2s; 100 competing pairs with zero double bookings; clean-install elapsed time; failure-injection results on final baseline. Include reproducible test inputs, observed outcomes and deviation/waiver records rather than estimates.
+
+\section{Static Analysis, Maintainability and Coding Standards}
+The M2 static-analysis baseline reported Pylint \code{app} 10.00/10 and Radon grade A across 263 blocks with mean cyclomatic complexity 1.41; this is a \textbf{dated M2 measurement}, not a fresh M3 Radon run. The observed M3 local Pylint result remains 10.00/10. Umer's role-policy refactor (\code{93e92e3}) and inline R0903 explanation (\code{3e94cc4}) merged in PR \#26. Hussnain's CI test-lint PR \#31 merged into \code{develop}. \pending: final measured Radon output and explicit review of all test-lint outputs on the release SHA; integrated coverage evidence is recorded above.
+
+\section{Fagan Inspection, Audit and Corrective Action (CAPA)}
+The M2 Fagan-style inspection of booking code identified 18 findings, comprising six Major and twelve Minor. Danish independently verified \textbf{18/18 closed} in \code{docs/m3/audit.md}, including the exact INS-to-CAPA mapping, test commits, fix commits, and moderator review. Major and minor fixes were merged in PRs \#28 and \#29.
+
+The detailed corrective-action register is \code{docs/m3/capa-log.md}. CAPA-01--06 and CAPA-09--16 are closed according to the independently reconciled audit and GQM; \textbf{CAPA-07 remains open} for Bilal's remaining test-line length correction. The six inspection corrective-action groups CAPA-11--16 map to INS-01--INS-18, all \textbf{18/18 inspection findings closed} (6 Major, 12 Minor), with 2/2 overlap mutants killed in M3.
+
+\textbf{CAPA-08 final resolution:} PR \#36 initially justified only the \code{\_DurationLimitPolicy} suppression. PR \#44 (merge \code{e5f0823}) added the three remaining one-method Strategy suppression explanations but unintentionally removed the public class docstrings. PR \#45 (commit \code{3d7928b}, merge \code{ca5a3ea}) restored the \code{StudentPolicy}, \code{FacultyPolicy}, and \code{AdminPolicy} docstrings while retaining the inline reasons. On \code{ca5a3ea}, application Pylint scored \textbf{10.00/10} and \textbf{291 tests passed}. Danish verified CAPA-08 closed in the revised independent audit; the revised audit and GQM were merged into \code{develop} at \code{0054bc1}. The independently recorded CAPA outcome is therefore \textbf{15/16 closed (93.75\%)}. The reviewed audit is not a substitute for a separately verified tagged-release run.
+
+\section{Goal--Question--Metric (GQM) Measurement}
+GQM translates quality goals into measurable questions and observed metrics. The following is an \textbf{integration register}, not fabricated measurements.
+\small
+\begin{longtable}{@{}p{2.3cm}p{4.65cm}p{5.85cm}@{}}
+\rowcolor{lightblue}\textbf{Goal} & \textbf{Question} & \textbf{Metric and present evidence}\\\endfirsthead
+\rowcolor{lightblue}\textbf{Goal} & \textbf{Question} & \textbf{Metric and present evidence}\\\endhead
+Reliability & Are confirmed slots conflict-free under contention? & Overlap count / 100 competing pairs; \pending\\
+Functional quality & Do critical acceptance and regression cases pass? & 291/291 integrated regression tests on \code{ca5a3ea}; tagged release \pending\\
+Security & Are privileged operations restricted? & Unauthorized admin attempts denied / attempts tested; \pending full matrix\\
+Maintainability & Does code satisfy complexity/coverage thresholds? & Pylint 10/10; 98.2\% statements and 88.7\% branches; release Radon \pending\\
+Performance & Can users query availability promptly? & $\%$ of 20-user queries $\leq2$s; \pending\\
+\end{longtable}
+\normalsize
+Danish's updated \code{docs/m3/gqm.md}, merged into \code{develop} at \code{0054bc1}, distinguishes the M2 baseline (207 tests, 97.9\% statement coverage, 85.9\% branch coverage, 0/2 overlap mutants killed, and 7/16 CAPA items closed) from M3 evidence on \code{ca5a3ea}: \textbf{291 tests}, \textbf{98.2\% statement coverage}, \textbf{88.7\% branch coverage}, \textbf{2/2 overlap mutants killed} and \textbf{15/16 CAPAs closed}. CAPA-08 is closed following PR \#45; CAPA-07 remains open. The M2 interpretation is that strong code coverage alone did not detect boundary-rule faults: the Fagan inspection found six Major defects despite high coverage. Remaining performance, portability, and final tagged-build acceptance measurements are \pending.
+
+\section{Risk Management and Residual Risk}
+M1 prioritized seven risks: R1 overlapping bookings; R2 unauthorized approval/access; R3 insufficient TDD/coverage; R4 inconsistency during failure; R5 unclear or changing requirements; R6 merge conflicts; R7 missing SQA artifacts near submission. M1 probability/impact/residual scores were \textbf{planning estimates}, not measured current residuals. M2 continued the risk register in \code{docs/m2/risk-register-m2.md}. Hussnain's M3 risk register is now integrated as \code{docs/m3/risk-register-m3.md} (PR \#32). It tracks eleven risks: four closed, six monitored or mitigated, and R7 open at the time of the recorded review. Reassess its residual risks at the final release instead of copying M1 planning estimates.
+
+\section{SCM, Release Control and Evidence Retention}
+Use feature branches, peer-reviewed PRs and CI checks before integration to \code{develop}. Verified merge references include policy PR \#26, major booking fixes \#28, minor fixes \#29, reschedule \#30, CI test lint \#31 and notification fault injection \#33. Umer's documentation branch \code{docs/umer-m3} was pushed at \code{780c1ea}. The U2 branch \code{test/approvals-real-flow} was merged through PR \#35 (merge \code{b16e6d9}). PRs \#44 and \#45 closed the policy-documentation corrections, and the updated audit/GQM entered \code{develop} at \code{0054bc1}. The \code{m3-final} release tag and the exact release commit are still \pending.
+
+Retain reviewed SQAP, RTM, CAPA, tests, coverage/CI logs, inspection records, AI usage register and final PDF at recorded locations. Source documents and verification records are maintained in the controlled repository.
+
+\section{Cost of Quality and Standards Awareness}
+The M1 CoQ budget was \textbf{estimated person-hours}: prevention 16, appraisal 14, internal failure 10, external failure 6. No measured M3 time-accounting record was provided, so do not label these figures as actual costs. If time sheets exist, include actual totals and variance; otherwise retain them only as historical planning estimates.
+
+The team has used ISO/IEC 25010 for testable quality attributes, the 16-section IEEE 730-2002 outline for the SQAP, IEEE 1012-style V\&V for process framing, ISO/IEC/IEEE 12207 for life-cycle awareness, and ISO/IEC 29110 for small-team tailoring. CMMI is a process-improvement perspective only; the report does not claim certification or a maturity level.
+
+\section{AI Usage Disclosure}
+Significant AI assistance must be entered in \code{docs/ai-usage-log.md}, with member, date, model/tool, prompt summary, material kept, changes and human verification. M3 documentation drafting and test assistance may be disclosed as \emph{ChatGPT (GPT-6)}. The source of truth for human-executed results remains terminal output, version control and reviewer decisions, not AI-generated text. \pending: verify that the current AI usage register includes relevant M3 activities from all contributors.
+
+\section{Final Audit, Open Items and Submission Checklist}
+\begin{itemize}
+\item Independent audit verifies all 18 inspection findings closed; see \code{docs/m3/audit.md}.
+\item \pending: final tagged-build test-execution report, Radon, concurrency, performance and portability results; the integrated-build coverage denominator is recorded above.
+\item The updated audit and GQM verify CAPA-08 closed and \textbf{15/16 CAPAs closed}; CAPA-07 is still open for Bilal. The M3 risk register is at \code{docs/m3/risk-register-m3.md}. \pending: measurements still absent from the final release baseline.
+\item U2 PR \#35 and documentation PR \#34 merged into \code{develop}; the LaTeX report, initial CAPA-08 correction, and scope reconciliation merged in PRs \#37, \#36 and \#43. CAPA-08 follow-up PR \#45 has been merged and independently verified; the release SHA/tag still require verification.
+\item \pending: link each FR-01--FR-10 and all active QR results to the final verified evidence; archive CI and final PDF. The withdrawn quality requirement is recorded solely in RTM v3.
+\end{itemize}
+
+\section{Conclusion}
+The implemented prototype has a substantial verified local regression baseline, documented policy refactoring and four passing real-database approval integration scenarios. The M3 SQAP, RTM, CAPA audit, and GQM provide traceable assurance evidence: 18/18 inspection findings and 15/16 CAPA items are closed, while CAPA-07 remains open. Nevertheless, \textbf{final course-level acceptance} still requires the outstanding measured performance, concurrency, portability, complexity, CI and tagged-release evidence, with open items documented rather than assumed complete.
+
+\end{document}

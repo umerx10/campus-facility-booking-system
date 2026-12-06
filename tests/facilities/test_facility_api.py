@@ -114,8 +114,9 @@ def test_invalid_facility_input_returns_422(
         {"name": "x", "capacity": 10},
         {"name": "x" * 100, "capacity": 10},
         {"name": "Room", "capacity": 1},
+        {"name": "Stadium", "capacity": 10000},
     ],
-    ids=["name length 1", "name length 100", "capacity 1"],
+    ids=["name length 1", "name length 100", "capacity 1", "capacity 10000 (TC-02-08)"],
 )
 def test_boundary_valid_facility_input_is_accepted(
     client: TestClient, as_user: Callable[..., CurrentUser], payload: dict[str, object]

@@ -28,6 +28,10 @@ logger = logging.getLogger(__name__)
 HASH_ALGORITHM = "pbkdf2_sha256"
 HASH_ITERATIONS = 600_000
 SALT_BYTES = 16
+# The stored-text format is defined once here and used by both hash_password (which builds it)
+# and verify_password (which parses it), so the two cannot drift apart.
+HASH_SEPARATOR = "$"
+HASH_FIELD_COUNT = 4  # algorithm, iterations, salt, digest
 
 TOKEN_ALGORITHM = "HS256"
 TOKEN_LIFETIME = timedelta(minutes=60)
@@ -71,7 +75,8 @@ def hash_password(password: str) -> str:
     """Return a salted hash of the password in the stored-text format described above."""
     salt = secrets.token_bytes(SALT_BYTES)
     digest = _derive(password, salt, HASH_ITERATIONS)
-    return "$".join([HASH_ALGORITHM, str(HASH_ITERATIONS), _to_b64(salt), _to_b64(digest)])
+    fields = [HASH_ALGORITHM, str(HASH_ITERATIONS), _to_b64(salt), _to_b64(digest)]
+    return HASH_SEPARATOR.join(fields)
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
@@ -82,8 +87,8 @@ def verify_password(password: str, stored_hash: str) -> bool:
     can cause (bad iteration count, iterations < 1, invalid base64). compare_digest takes the same
     time whether or not the bytes match, so timing does not reveal how close a guess was.
     """
-    parts = stored_hash.split("$")
-    if len(parts) != 4:
+    parts = stored_hash.split(HASH_SEPARATOR)
+    if len(parts) != HASH_FIELD_COUNT:
         return False
     algorithm, iterations_text, salt_b64, hash_b64 = parts
     if algorithm != HASH_ALGORITHM:

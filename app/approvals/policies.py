@@ -30,8 +30,12 @@ def _check_duration(
         )
 
 
-class StudentPolicy:  # pylint: disable=too-few-public-methods
-    """Strategy that limits student bookings to two hours."""
+
+# Single-method Strategy base; R0903 suppression is intentional.
+class _DurationLimitPolicy:  # pylint: disable=too-few-public-methods
+
+    limit: timedelta
+    label: str
 
     def validate(
         self,
@@ -40,33 +44,24 @@ class StudentPolicy:  # pylint: disable=too-few-public-methods
         start: datetime,
         end: datetime,
     ) -> None:
-        """Validate the maximum student booking duration."""
-        del user, facility  # Required by the shared BookingPolicy interface.
-        _check_duration(
-            start, end, timedelta(hours=2), "Students"
-        )
+        """Validate a booking against the role's duration limit."""
+        del user, facility  # Required by the BookingPolicy interface.
+        _check_duration(start, end, self.limit, self.label)
 
 
-class FacultyPolicy:  # pylint: disable=too-few-public-methods
-    """Strategy that limits faculty bookings to four hours."""
+class StudentPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods  # One-method Strategy required by BookingPolicy (CAPA-08)
+    """Enforce the two-hour student booking duration limit."""
+    limit = timedelta(hours=2)
+    label = "Students"
 
-    def validate(
-        self,
-        user: CurrentUser,
-        facility: FacilityInfo,
-        start: datetime,
-        end: datetime,
-    ) -> None:
-        """Validate the maximum faculty booking duration."""
-        del user, facility  # Required by the shared BookingPolicy interface.
-        _check_duration(
-            start, end, timedelta(hours=4), "Faculty"
-        )
+class FacultyPolicy(_DurationLimitPolicy):  # pylint: disable=too-few-public-methods  # One-method Strategy required by BookingPolicy (CAPA-08)
+    """Enforce the four-hour faculty booking duration limit."""
+    limit = timedelta(hours=4)
+    label = "Faculty"
 
 
-class AdminPolicy:  # pylint: disable=too-few-public-methods
-    """Strategy allowing admins to book without a duration limit."""
-
+class AdminPolicy:  # pylint: disable=too-few-public-methods  # One-method Strategy required by BookingPolicy (CAPA-08)
+    """Allow administrator bookings without a duration limit."""
     def validate(
         self,
         user: CurrentUser,
